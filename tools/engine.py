@@ -270,7 +270,7 @@ def check(engine: Path) -> list[str]:
     hits = []
     for p in sorted(engine.rglob("*")):
         rel = p.relative_to(engine)
-        if not p.is_file() or SKIP_PARTS & set(rel.parts) or str(rel) == MANIFEST or not _is_text(p):
+        if not p.is_file() or SKIP_PARTS & set(rel.parts) or str(rel) in (MANIFEST, "LICENSE") or not _is_text(p):
             continue
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
             if any(r.search(line) for r in pats):

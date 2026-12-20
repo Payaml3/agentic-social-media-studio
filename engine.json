@@ -23,7 +23,8 @@
     "AGENTS.md",
     "CLAUDE.md",
     "README.md",
-    ".claude/"
+    ".claude/",
+    "LICENSE"
   ],
   "import": {
     "own": [
@@ -47,7 +48,8 @@
       "founder/next.md",
       "HANDOFF.md",
       "README.md",
-      "INSTALL.md"
+      "INSTALL.md",
+      "LICENSE"
     ],
     "exclude": [
       "docs/multi-brand-plan.md",

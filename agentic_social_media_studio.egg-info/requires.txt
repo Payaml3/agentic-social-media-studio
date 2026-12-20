@@ -1,0 +1,8 @@
+pyyaml>=6
+pillow>=10
+requests>=2.31
+google-api-python-client>=2.100
+google-auth>=2.20
+
+[dev]
+pytest>=8

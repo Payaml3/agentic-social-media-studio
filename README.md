@@ -74,6 +74,11 @@ Hard limits in code: daily caps, subtopic spacing, a similarity check, sourced n
 made for kids, AI disclosure on every platform, and money caps (`channelkit/budget.py`).
 `python -m channelkit kill-switch on` stops publishing at once. Secrets live only in repository secrets, never in files.
 
+## Licence
+
+MIT, see [LICENSE](LICENSE): anyone may use, change and share the engine, including commercially, as long as they keep
+the copyright notice. The `skills/yt-*` folder keeps its own MIT licence ([skills/LICENSE-youtube-agent-skill](skills/LICENSE-youtube-agent-skill)).
+
 ## Run
 
 ```
