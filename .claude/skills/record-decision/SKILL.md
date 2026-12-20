@@ -21,7 +21,6 @@ description: After the founder decides - write the decision row with the founder
 | Date | Today |
 | Source | The founder's exact words, quoted |
 | Layers | Business → Product → MVP → Architecture → Tasks → Tests → Release: the ones it touches |
-| Board | Link `board/<ID>.md` if `board-review` ran |
 
 A changed decision gets a **new row** that supersedes the old one ("Supersedes B-04"), and the old row's status stays as it was, with "superseded by B-09" added.
 

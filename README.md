@@ -53,10 +53,10 @@ Every brand repo starts with the full team, the same one the first brand runs on
 - **Eleven channel agents** that make the videos: trend scout, format analyst, hook scorer, scriptwriter, fact
   checker, voice, visuals, editor, packager, QA and policy, publisher and analyst. Missions, budgets and schedules:
   `founder/roles.json`, `founder/heartbeats.json`, `brands/<slug>/roles.json`.
-- **A management team** that runs the business side: chief of staff, product director, architect, engineer, QA,
-  research, growth and four board advisors (`.claude/agents/`).
+- **A chief of staff** (`.claude/agents/chief-of-staff.md`) that plans the work, runs the weekly review and takes
+  every agent's escalation.
 - **The skills they all follow** (`.claude/skills/`): heartbeat, claim, coordinate, handoff, gate, record-decision,
-  board-review, product-cycle, weekly-review and more, plus session hooks for the context guard (`.claude/hooks/`).
+  product-cycle, weekly-review and more, plus session hooks for the context guard (`.claude/hooks/`).
 - **The machinery:** autopilot, tickets, founder gates and the dashboard (`tools/`, `.github/workflows/`).
 
 ## Layout

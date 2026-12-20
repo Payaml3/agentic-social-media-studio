@@ -278,6 +278,10 @@ def vendor(src_repo: Path, engine: Path, dry_run: bool) -> dict[str, list[str]]:
                 out["removed"].append(f)
                 if not dry_run:
                     (engine / f).unlink()
+                    for d in (engine / f).parents:
+                        if d == engine or any(d.iterdir()):
+                            break
+                        d.rmdir()
         for rel, f in sorted(files.items()):
             s = src_repo / f
             data = (rewrite(s.read_text(encoding="utf-8"), rules, b + rel).encode("utf-8") if _is_text(s)

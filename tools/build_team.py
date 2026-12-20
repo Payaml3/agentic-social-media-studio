@@ -17,12 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _s2s as s  # noqa: E402
 
-BOARD = [
-    {"id": "growth-advisor", "name": "Growth", "lens": "acquisition", "asks": "Which channel brings the first 100 customers?"},
-    {"id": "owner-advisor", "name": "Owner", "lens": "long-term value", "asks": "Can we survive being wrong?"},
-    {"id": "customer-advisor", "name": "Customer", "lens": "demand", "asks": "What did customers do, not say?"},
-    {"id": "risk-advisor", "name": "Risk", "lens": "regulator's", "asks": "Would this make us regulated?"},
-]
+BOARD: list[dict[str, str]] = []   # no advisory board: the founder decides, the chief of staff prepares
 
 
 def short(text: str) -> str:

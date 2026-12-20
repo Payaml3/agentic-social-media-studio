@@ -37,9 +37,8 @@ If GitHub can't be reached, say so and use the local git log only.
 ## Then
 
 1. Edit only `founder/status.md` (with "Last updated" set to today) and the stage statuses in `founder/playbook.md`. A stage you propose as Passed or Deferred names its evidence in the Evidence column: decision IDs, files or links. With no evidence, leave it Current.
-2. Refresh the board's guidance with `board-guide` (its refresh path; skip if `founder/board/guidance.json` doesn't exist). Name any gate at risk or assumption to adjust in the review.
 3. Regenerate the view data (`python3 tools/build_roadmap.py`, `build_team.py`, `build_traceability.py`).
 4. Branch `review/<date>`, commit, push, open a PR. **Never merge it**; the founder does.
 5. Run `publish-views`, which stops by itself if nothing changed.
 
-Monthly (first Monday) and quarterly reviews add the rows in `references/cadence.md`; the quarterly review asks all four advisors (`board-review`) to check the strategy against the evidence.
+Monthly (first Monday) and quarterly reviews add the rows in `references/cadence.md`; the quarterly review checks the strategy against the evidence.

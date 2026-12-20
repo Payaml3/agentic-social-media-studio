@@ -249,7 +249,7 @@ def test_team_data(repo):
     assert by["CORE-01"]["role"] == "architect" and by["PAY-01"]["role"] == "engineer"
     assert by["CEO-01"]["blocks"] == ["PAY-01"] and "CEO-01" in by["PAY-01"]["deps"]
     assert by["B-02"]["kind"] == "decision" and "B-01" not in by
-    assert len(data["board"]) == 4
+    assert data["board"] == []   # no advisory board in a channel repo
 
 
 def test_roadmap_check_mode(repo):

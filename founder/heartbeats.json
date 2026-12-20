@@ -54,46 +54,6 @@
       "cron": "0 7 * * 1",
       "monthly_budget_usd": 20.0
     },
-    "product-director": {
-      "enabled": false,
-      "cron": "0 8 * * 1",
-      "monthly_budget_usd": null
-    },
-    "research": {
-      "enabled": false,
-      "cron": "0 9 * * 3",
-      "monthly_budget_usd": null
-    },
-    "product": {
-      "enabled": false,
-      "cron": "0 8 * * 1-5",
-      "monthly_budget_usd": null
-    },
-    "architect": {
-      "enabled": false,
-      "cron": "0 9 * * 1,4",
-      "monthly_budget_usd": null
-    },
-    "engineer": {
-      "enabled": false,
-      "cron": "0 10 * * 1-5",
-      "monthly_budget_usd": null
-    },
-    "qa": {
-      "enabled": false,
-      "cron": "0 15 * * 1-5",
-      "monthly_budget_usd": null
-    },
-    "growth": {
-      "enabled": false,
-      "cron": "0 11 * * 2,4",
-      "monthly_budget_usd": null
-    },
-    "board": {
-      "enabled": false,
-      "cron": null,
-      "monthly_budget_usd": 10.0
-    },
     "trend-scout": {
       "enabled": true,
       "cron": "0 6,18 * * *",

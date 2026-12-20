@@ -156,7 +156,7 @@ def check(root: Path, base_ref: str, today: dt.date) -> tuple[list[str], list[st
         before = s.git(root, "show", f"{base}:founder/playbook.md")
         if gaps and before and not building(stage_status(before)):
             errors.append("design gate: the build can't start until the product design material is approved ("
-                          + "; ".join(gaps) + "); run product-design and design-system")
+                          + "; ".join(gaps) + ")")
         elif gaps:
             warnings.append("design gate: building without approved design material (" + "; ".join(gaps) + ")")
 

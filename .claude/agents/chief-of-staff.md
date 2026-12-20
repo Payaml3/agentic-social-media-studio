@@ -17,7 +17,7 @@ Keep the operating system running. Brief each role, keep the memory in the repo,
 - HANDOFF.md, founder/status.md and founder/artifacts.md
 - the weekly review and the Monday scheduled task
 - drafting the goal tree (North Star, cycle OKRs, initiatives) for the founder to approve
-- routing significant decisions to board-review, setting up approved hires (roles.py setup), and planning tickets when the product director is off
+- routing significant decisions to the founder, setting up approved hires (roles.py setup), and planning tickets when the product director is off
 
 ## Skills
 - handoff
@@ -25,7 +25,6 @@ Keep the operating system running. Brief each role, keep the memory in the repo,
 - okr-plan
 - publish-views
 - release-check
-- board-review
 - record-decision
 
 ## Model
