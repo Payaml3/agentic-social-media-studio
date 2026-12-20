@@ -43,5 +43,14 @@ line that still matches `import.forbid`. Fix a miss by adding a rule, never by h
 Open a pull request; CI runs the tests and `check` again. After it merges, tag a release
 (`v<major>.<minor>.<patch>`) so brand repos can pin it.
 
+The agent team's skills, management agents and hooks (`.claude/skills/`, `.claude/agents/`, `.claude/hooks/`)
+come from the solo-to-scale plugin. To take a newer version of them:
+
+```
+git clone https://github.com/Payaml3/solo-to-scale ../solo-to-scale
+python tools/engine.py vendor --from ../solo-to-scale --dry-run
+python tools/engine.py vendor --from ../solo-to-scale
+```
+
 The tests run against the example brand in `tests/fixtures/`, never against a repo's own brand. When an imported
 test starts to expect a new config key, add it to `tests/fixtures/brands/my-brand/config.yaml`.

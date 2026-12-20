@@ -45,9 +45,7 @@ When you like the sample:
 
 1. In your repo on GitHub, go to **Settings**, **Secrets and variables**, **Actions**, **Variables**. Add `BRAND`
    (your brand's short name; the assistant tells you what it is) and `STUDIO_LIVE` with the value `true`.
-2. In Claude Code, run `/plugin marketplace add Payaml3/solo-to-scale` and install `solo-to-scale`. The agents use
-   its skills.
-3. Add the `CLAUDE_CODE_OAUTH_TOKEN` secret (run `claude setup-token` to get it). The agents now run on their own:
+2. Add the `CLAUDE_CODE_OAUTH_TOKEN` secret (run `claude setup-token` to get it). The agents now run on their own:
    they find topics, write, check facts, make the videos and publish within your caps.
 
 Until `STUDIO_LIVE` is `true`, nothing runs on its own and nothing is posted.

@@ -13,6 +13,7 @@ In a brand repo:
 
 In the engine repo (maintainers): bring an improvement made in a brand repo back here, without the brand:
   python tools/engine.py import --from ../my-brand-repo [--dry-run]
+  python tools/engine.py vendor --from ../solo-to-scale   # the agent team's skills, agents and hooks
   python tools/engine.py check                      # fails when a brand's name or personal detail slipped in
 
 Upgrades come from a GitHub tarball of the upstream repo (GITHUB_TOKEN is sent when set, so a private upstream
@@ -263,6 +264,34 @@ def import_from(brand_repo: Path, engine: Path, dry_run: bool) -> dict[str, list
     return out
 
 
+def vendor(src_repo: Path, engine: Path, dry_run: bool) -> dict[str, list[str]]:
+    """Copy the agent team's skills, agents and hooks in from a solo-to-scale checkout (engine.json "vendor"), so a
+    brand repo needs no plugin. Each mapped folder here becomes an exact copy, with the vendor rewrite rules."""
+    v = load_manifest(engine).get("vendor", {})
+    excl, rules = v.get("exclude", []), v.get("replace", [])
+    out: dict[str, list[str]] = {"added": [], "changed": [], "removed": []}
+    for a, b in v.get("map", []):
+        files = {f[len(a):]: f for f in _files_under(src_repo, a) if not _covered(f, excl)}
+        nested = [y for x, y in v.get("map", []) if y != b and y.startswith(b)]   # folders another rule fills
+        for f in _files_under(engine, b):
+            if f[len(b):] not in files and not any(f.startswith(n) for n in nested):
+                out["removed"].append(f)
+                if not dry_run:
+                    (engine / f).unlink()
+        for rel, f in sorted(files.items()):
+            s = src_repo / f
+            data = (rewrite(s.read_text(encoding="utf-8"), rules, b + rel).encode("utf-8") if _is_text(s)
+                    else s.read_bytes())
+            d = engine / b / rel
+            if d.exists() and d.read_bytes() == data:
+                continue
+            out["changed" if d.exists() else "added"].append(b + rel)
+            if not dry_run:
+                d.parent.mkdir(parents=True, exist_ok=True)
+                d.write_bytes(data)
+    return out
+
+
 def check(engine: Path) -> list[str]:
     """Lines anywhere in the engine repo that match a forbidden pattern (a brand's name, a person, an address)."""
     m = load_manifest(engine)
@@ -290,6 +319,9 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("import", help="maintainers: bring engine changes back from a brand repo")
     i.add_argument("--from", dest="src", type=Path, required=True)
     i.add_argument("--dry-run", action="store_true")
+    vd = sub.add_parser("vendor", help="maintainers: copy the agent skills, agents and hooks from solo-to-scale")
+    vd.add_argument("--from", dest="src", type=Path, required=True)
+    vd.add_argument("--dry-run", action="store_true")
     sub.add_parser("check", help="fail when a brand's name or a personal detail is in the engine")
     sub.add_parser("version", help="the engine this repo runs")
     a = ap.parse_args(argv)
@@ -305,6 +337,9 @@ def main(argv: list[str] | None = None) -> int:
         if hits:
             print("\nStill brand-specific (fix the rule in engine.json or the file):\n  " + "\n  ".join(hits))
             return 1
+        return 0
+    if a.cmd == "vendor":
+        print(json.dumps(vendor(a.src.resolve(), ROOT, a.dry_run), indent=2))
         return 0
     if a.cmd == "check":
         hits = check(ROOT)

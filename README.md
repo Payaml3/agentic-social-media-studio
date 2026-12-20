@@ -48,12 +48,16 @@ See [docs/upgrade.md](docs/upgrade.md).
 
 ## The agent team
 
-Every brand repo starts with the full team: eleven channel agents (trend scout, format analyst, hook scorer,
-scriptwriter, fact checker, voice, visuals, editor, packager, QA and policy, publisher and analyst) with their
-missions, budgets and schedules (`founder/roles.json`, `founder/heartbeats.json`, `brands/<slug>/roles.json`), plus
-the autopilot, tickets, founder gates and dashboard (`tools/`, `.github/workflows/`). The agents' skills (claim,
-coordinate, heartbeat, handoff and the rest) come from the [solo-to-scale](https://github.com/Payaml3/solo-to-scale)
-Claude Code plugin, which the repo's `.claude/settings.json` already points to.
+Every brand repo starts with the full team, the same one the first brand runs on, and needs no plugin:
+
+- **Eleven channel agents** that make the videos: trend scout, format analyst, hook scorer, scriptwriter, fact
+  checker, voice, visuals, editor, packager, QA and policy, publisher and analyst. Missions, budgets and schedules:
+  `founder/roles.json`, `founder/heartbeats.json`, `brands/<slug>/roles.json`.
+- **A management team** that runs the business side: chief of staff, product director, architect, engineer, QA,
+  research, growth and four board advisors (`.claude/agents/`).
+- **The skills they all follow** (`.claude/skills/`): heartbeat, claim, coordinate, handoff, gate, record-decision,
+  board-review, product-cycle, weekly-review and more, plus session hooks for the context guard (`.claude/hooks/`).
+- **The machinery:** autopilot, tickets, founder gates and the dashboard (`tools/`, `.github/workflows/`).
 
 ## Layout
 
@@ -65,7 +69,7 @@ Claude Code plugin, which the repo's `.claude/settings.json` already points to.
 | `brands/_template/` | What `channelkit init` and `new-brand` copy for a new brand |
 | `tools/` | Autopilot, tickets, heartbeats, gates and dashboard; film queue, learning loop, format watch; `engine.py` (upgrades) |
 | `.github/workflows/` | Publishing, analytics, comments, covers, filming and upgrades; everything is off until you set `STUDIO_LIVE` |
-| `founder/`, `.claude/`, `.codex/`, `AGENTS.md` | The agent team's operating system: protocol, roles and budgets, gates, tickets, dashboard (solo-to-scale) |
+| `founder/`, `.claude/`, `.codex/`, `AGENTS.md` | The agent team: protocol, roles and budgets, skills, agents, hooks, gates |
 | `engine.json` | Which paths are the engine (what upgrades replace) |
 
 ## Safety built in

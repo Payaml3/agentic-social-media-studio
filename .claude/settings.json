@@ -1,15 +1,4 @@
 {
-  "extraKnownMarketplaces": {
-    "solo-to-scale": {
-      "source": {
-        "source": "github",
-        "repo": "Payaml3/solo-to-scale"
-      }
-    }
-  },
-  "enabledPlugins": {
-    "solo-to-scale@solo-to-scale": true
-  },
   "statusLine": {
     "type": "command",
     "command": "\"$(command -v python3 || command -v python)\" \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/statusline.py\""
@@ -42,6 +31,42 @@
       "Bash(git push --force *)",
       "Bash(git push origin main)",
       "Bash(git push origin HEAD:main)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(command -v python3 || command -v python)\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session_start.py\" --agent claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(command -v python3 || command -v python)\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/context_guard.py\" --agent claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(command -v python3 || command -v python)\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stop_check.py\" --agent claude",
+            "timeout": 20
+          }
+        ]
+      }
     ]
   }
 }
