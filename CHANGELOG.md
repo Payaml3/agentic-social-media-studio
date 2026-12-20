@@ -7,6 +7,10 @@ or the latest main with a plain `upgrade` (the Monday pull request).
 Raise the version with every change worth announcing: the last number for fixes, the middle one for new features,
 the first one for changes that need a brand repo to do something by hand (say what, here).
 
+## 0.1.1 (2026-12-20)
+
+- numpy is now a listed dependency, and the governance check installs PyYAML, so both run on GitHub's own runner.
+
 ## 0.1.0 (2026-12-20)
 
 - First public engine: channelkit (QA, budget caps, rendering in five modes, voice, publishing to YouTube, TikTok,
