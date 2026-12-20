@@ -141,9 +141,11 @@ def upgrade(dst: Path, repo: str | None, ref: str, from_dir: Path | None, dry_ru
         p = plan(src, dst, skip_workflows)
         if not dry_run:
             apply(src, dst, p)
-            (dst / VERSION_FILE).write_text(json.dumps({"upstream": repo or str(from_dir), "ref": ref,
-                                                        "commit": commit}) + "\n", encoding="utf-8")
-        return {"from": repo or str(from_dir), "ref": ref, "commit": commit, "dry_run": dry_run, **p}
+            (dst / VERSION_FILE).write_text(json.dumps({"upstream": repo or str(from_dir), "ref": ref, "commit": commit,
+                                                        "version": load_manifest(src).get("version")}) + "\n",
+                                            encoding="utf-8")
+        return {"from": repo or str(from_dir), "ref": ref, "commit": commit,
+                "version": load_manifest(src).get("version"), "dry_run": dry_run, **p}
 
 
 # --- import: brand repo -> engine (maintainers) -------------------------------------------------------------

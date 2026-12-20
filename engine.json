@@ -1,5 +1,6 @@
 {
   "about": "What the engine is. `python tools/engine.py upgrade` replaces exactly these paths in a brand repo with the latest copy from `upstream`, and never touches anything else (your brand folder, founder/, videos/, data/). `python tools/engine.py import --from <brand repo>` is for the engine's maintainers: it brings improvements made in a brand repo back here, without that brand's files.",
+  "version": "0.1.0",
   "upstream": "Payaml3/agentic-social-media-studio",
   "engine": [
     "channelkit/",
@@ -15,6 +16,7 @@
     ".claude/statusline.py",
     "docs/",
     "pyproject.toml",
+    "CHANGELOG.md",
     "engine.json"
   ],
   "protected": [
@@ -65,7 +67,9 @@
       "founder/team.json",
       "founder/traceability.json",
       "founder/team.md",
-      "founder/heartbeats.json"
+      "founder/heartbeats.json",
+      "CHANGELOG.md",
+      ".github/workflows/engine-release.yml"
     ],
     "exclude": [
       "docs/multi-brand-plan.md",
@@ -188,7 +192,7 @@
       ],
       [
         "\"workflows\": \\{\"agents\\.yml\":",
-        "\"workflows\": {\"test.yml\": \"runs the tests and the brand-leak check\", \"engine-upgrade.yml\": \"opens the weekly engine upgrade pull request\", \"agents.yml\":"
+        "\"workflows\": {\"test.yml\": \"runs the tests and the brand-leak check\", \"engine-upgrade.yml\": \"opens the weekly engine upgrade pull request\", \"engine-release.yml\": \"tags a new engine version\", \"agents.yml\":"
       ],
       [
         "(?m)^import math\\nimport secrets\\nimport time\\nimport urllib\\.parse\\n",

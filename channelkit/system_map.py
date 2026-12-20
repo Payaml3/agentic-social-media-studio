@@ -94,7 +94,7 @@ PLATFORMS: dict[str, dict[str, Any]] = {
 
 # Not on the production line: the operating system around it. Listed so the drift check knows they are not forgotten.
 INFRA = {
-    "workflows": {"test.yml": "runs the tests and the brand-leak check", "engine-upgrade.yml": "opens the weekly engine upgrade pull request", "agents.yml": "starts agent sessions (the autopilot)", "dashboard.yml": "builds this page",
+    "workflows": {"test.yml": "runs the tests and the brand-leak check", "engine-upgrade.yml": "opens the weekly engine upgrade pull request", "engine-release.yml": "tags a new engine version", "agents.yml": "starts agent sessions (the autopilot)", "dashboard.yml": "builds this page",
                   "deploy-release.yml": "releases", "founder-gates.yml": "approval gates on pull requests",
                   "governance.yml": "checks", "needs-you.yml": "what needs you", "portfolio.yml": "portfolio",
                   "tickets.yml": "closes tickets", "film-to-inbox.yml": "hands a finished Mac film to the publish inbox",

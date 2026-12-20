@@ -1,0 +1,31 @@
+# Tags and releases a new engine version when `version` in engine.json changes on main, with that version's
+# CHANGELOG.md section as the notes. Runs only in the engine repo; in brand repos it does nothing.
+name: engine-release
+on:
+  push:
+    branches: [main]
+    paths: [engine.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'Payaml3/agentic-social-media-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag and release the version in engine.json if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(python -c "import json; print(json.load(open('engine.json'))['version'])")
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$v" >/dev/null 2>&1; then echo "v$v already released"; exit 0; fi
+          python - "$v" > notes.md <<'PY'
+          import re, sys
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(r"^## " + re.escape(sys.argv[1]) + r"\b.*?\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+          print(m.group(1).strip() if m else "See CHANGELOG.md.")
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="v$v" -f target_commitish="$GITHUB_SHA" \
+            -f name="v$v" -F body=@notes.md --jq .html_url
