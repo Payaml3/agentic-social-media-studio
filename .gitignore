@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+# large media stays out of git; the render worker keeps it and uploads go straight to YouTube
+videos/*/*/render/
+videos/*/*/assets/*.mp4
+videos/*/*/narration.*
+data/KILL_SWITCH
+data/*/KILL_SWITCH
+client_secret*.json
+token*.json
+.claude/state/
+brands/*/voices/
+# 3D assets (CC0, fetched by renderers/blender/assets.py) and shot renders
+data/cache/
+# viewers' comments stay out of git; only state.json (ids, our replies) and to-heart.md (links) are kept
+data/*/comments/inbox.json
+data/*/comments/replies.json

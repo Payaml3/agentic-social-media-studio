@@ -1,0 +1,75 @@
+# Channel and per-video YouTube Analytics (views, watch time, average view duration and percentage, likes,
+# shares, subscribers, and Studio's audience breakdowns: countries, ages, gender, devices, traffic, the daily trend) into data/<brand>/channel.json for the dashboard and the analyst. Needs a YT_REFRESH_TOKEN
+# made with `python -m channelkit youtube-auth` (it adds yt-analytics.readonly). Daily, and by hand.
+name: analytics
+on:
+  schedule:
+    # GitHub starts scheduled runs hours late here (06:17 ran at 12:23 on 19 Dec), so several tries; a scheduled run
+    # stops at once when today's snapshot is already in (tools/analytics_due.py). The agents and automerge runs also
+    # start this workflow as soon as the day's snapshot is due (the founder 2026-12-19).
+    - cron: "17 6 * * *"
+    - cron: "47 7 * * *"
+    - cron: "17 9 * * *"
+    - cron: "47 11 * * *"
+    - cron: "17 15 * * *"
+  workflow_dispatch:
+    inputs:
+      brand: {description: "brand slug (empty = brands/DEFAULT)", required: false, default: ""}
+      force: {description: "pull again even if today's snapshot is in", type: boolean, default: true}
+permissions:
+  contents: write
+  actions: write   # wakes the agents so the analyst reviews the new numbers
+concurrency: {group: analytics, cancel-in-progress: false}
+jobs:
+  analytics:
+    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
+    runs-on: ${{ vars.S2S_AGENT_RUNNER || 'ubuntu-latest' }}   # founder 2026-12-18: our own runner, no Actions minutes
+    timeout-minutes: 10
+    env:
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}   # Facebook and Instagram Reels numbers (channelkit/social_insights.py)
+      BRAND: ${{ inputs.brand || vars.BRAND }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Already pulled today?
+        id: due
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" != "false" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if python tools/analytics_due.py --brand "$BRAND" --after 0; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "go=0" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.due.outputs.go == '1'
+        run: pip install --quiet pyyaml pillow requests "google-api-python-client>=2.100" "google-auth>=2.20"
+      - name: Pull the numbers
+        if: steps.due.outputs.go == '1'
+        run: |
+          [[ "$BRAND" =~ ^[a-z0-9-]+$ ]] || { echo "bad brand"; exit 1; }
+          python -m channelkit --brand "$BRAND" analytics --live > /dev/null
+          python - <<'PY'
+          import json, os
+          d = json.load(open(f"data/{os.environ['BRAND']}/channel.json"))
+          print("subscribers:", d.get("subscribers"), "| watch hours (365 d):", d.get("watch_hours_365d"))
+          for r in d.get("per_video", []):
+              print(r)
+          s = d.get("social") or {}
+          print("facebook/instagram:", len(s.get("per_video", [])), "Shorts", s.get("skipped", ""), "| refused:", s.get("errors") or "none")
+          PY
+          python tools/learn.py report --brand "$BRAND"   # experiments: before/after verdicts, best and worst Shorts
+      - name: Commit
+        if: steps.due.outputs.go == '1'
+        run: |
+          git add data/"$BRAND"/channel.json data/"$BRAND"/insights.md data/"$BRAND"/insights.json data/"$BRAND"/experiments.json
+          git diff --cached --quiet && { echo "no change"; exit 0; }
+          # the bot's name for the commit and for `git pull --rebase` after a rejected push (a rebase without it fails,
+          # 18 December: an Instagram Reel went up but its record never reached main)
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "YouTube analytics snapshot"
+          git pull --rebase origin main && git push origin HEAD:main
+      - name: Wake the analyst
+        if: steps.due.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run agents.yml -R "$GITHUB_REPOSITORY" || echo "the next autopilot check will"

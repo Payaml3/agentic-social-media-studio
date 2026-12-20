@@ -1,0 +1,47 @@
+# Moves already-scheduled Shorts onto the current London slots after the slots change (founder 2026-12-19):
+# YouTube publishAt, the Facebook Reel's scheduled time, and publish.json / facebook.json (tools/reschedule.py).
+# Instagram and the Stories follow publish.json on their next run. Actions tab, "Run workflow": a dry run unless
+# "live" is ticked. Runs on the founder's publish runner, in the publish queue so it never races an upload.
+name: reschedule
+on:
+  workflow_dispatch:
+    inputs:
+      brand: {description: "brand slug (empty = brands/DEFAULT)", required: false, default: ""}
+      live: {description: "really move them (unticked = dry run)", type: boolean, default: false}
+permissions:
+  contents: write
+concurrency: {group: publish, cancel-in-progress: false}
+jobs:
+  reschedule:
+    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
+    runs-on: ${{ vars.PUBLISH_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+      FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+      IN_BRAND: ${{ inputs.brand || vars.BRAND }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet pyyaml pillow numpy requests "google-api-python-client>=2.100" "google-auth>=2.20"
+      - name: Move the Shorts
+        run: |
+          set -o pipefail   # a failed move must fail the run, not hide behind tee
+          case "$IN_BRAND" in ''|*[!a-z0-9-]*) echo "::error::bad brand"; exit 1;; esac
+          python tools/reschedule.py --brand "$IN_BRAND" ${{ inputs.live && '--live' || '' }} | tee reschedule.json
+      - name: Record the new times
+        if: inputs.live
+        run: |
+          for f in videos/*/*/publish.json videos/*/*/facebook.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Reschedule Shorts onto the current slots"
+          for n in 1 2 3 4 5; do
+            git push && exit 0
+            sleep $((n * 5)); git pull -q --rebase origin main || { git rebase --abort; exit 1; }
+          done
+          echo "::error::could not record the new times on main"; exit 1

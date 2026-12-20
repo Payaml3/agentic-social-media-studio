@@ -1,0 +1,41 @@
+# Weekly engine upgrade for a brand repo: takes the latest engine from engine.json's upstream and opens a pull
+# request, so the owner reviews every change before it lands. Your brand folder, founder/, videos/ and data/ are
+# never touched. Workflow files are left out here (GitHub's token may not change them): run
+# `python tools/engine.py upgrade` on your own machine to take those too. Does nothing in the engine repo itself.
+name: engine-upgrade
+on:
+  schedule:
+    - cron: "23 5 * * 1"   # Mondays
+  workflow_dispatch:
+    inputs:
+      ref: {description: "engine tag or commit (empty = main)", required: false, default: ""}
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  upgrade:
+    if: github.repository != 'Payaml3/agentic-social-media-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Upgrade
+        env:
+          REF: ${{ inputs.ref || 'main' }}
+        run: python tools/engine.py upgrade --ref "$REF" --skip-workflows | tee upgrade.json
+      - name: Open a pull request when anything changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -f upgrade.json
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then echo "already current"; exit 0; fi
+          commit=$(python -c "import json; print(json.load(open('.engine-version'))['commit'][:12])")
+          branch="engine-upgrade/$commit"
+          git config user.name "engine-upgrade" && git config user.email "engine-upgrade@users.noreply.github.com"
+          git checkout -b "$branch" && git add -A && git commit -qm "Engine upgrade to $commit"
+          git push -f origin "$branch"
+          gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Engine upgrade to $commit" -f head="$branch" -f base="${GITHUB_REF_NAME}" \
+            -f body="The latest engine from upstream ($commit). Only engine paths (engine.json) changed; review the diff, let the tests run, then merge." \
+            || echo "a pull request for $branch is already open"

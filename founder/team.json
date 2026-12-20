@@ -1,0 +1,67 @@
+{
+ "repo": "<owner>/<brand-repo>",
+ "board": [
+  {
+   "id": "growth-advisor",
+   "name": "Growth",
+   "lens": "acquisition",
+   "asks": "Which channel brings the first 100 customers?"
+  },
+  {
+   "id": "owner-advisor",
+   "name": "Owner",
+   "lens": "long-term value",
+   "asks": "Can we survive being wrong?"
+  },
+  {
+   "id": "customer-advisor",
+   "name": "Customer",
+   "lens": "demand",
+   "asks": "What did customers do, not say?"
+  },
+  {
+   "id": "risk-advisor",
+   "name": "Risk",
+   "lens": "regulator's",
+   "asks": "Would this make us regulated?"
+  }
+ ],
+ "slices": [],
+ "tasks": [
+  {
+   "id": "CEO-01",
+   "title": "Run python -m channelkit init --own-repo and fill in the brand folder (docs/new-brand.md)",
+   "kind": "founder",
+   "role": "founder",
+   "slice": "now",
+   "status": "todo",
+   "progress": "",
+   "deps": [],
+   "blocks": [],
+   "dependents": []
+  },
+  {
+   "id": "CEO-02",
+   "title": "Create the Claude Project and the Monday scheduled task (founder/claude-project/)",
+   "kind": "founder",
+   "role": "founder",
+   "slice": "after",
+   "status": "todo",
+   "progress": "",
+   "deps": [],
+   "blocks": [],
+   "dependents": []
+  },
+  {
+   "id": "B-01",
+   "title": "Run the startup on the solo-to-scale operating system",
+   "kind": "decision",
+   "role": "product",
+   "slice": "",
+   "status": "todo",
+   "progress": "Proposed",
+   "deps": [],
+   "dependents": []
+  }
+ ]
+}

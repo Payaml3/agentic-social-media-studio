@@ -1,0 +1,251 @@
+# Uploads one rendered video to YouTube with the brand's credentials (YT_CLIENT_ID, YT_CLIENT_SECRET,
+# YT_REFRESH_TOKEN). Ways in:
+#   1. A commit on main that adds publish/inbox/<brand>/<video-id>.mp4 uploads it live (B-04: Shorts that
+#      pass QA publish without a founder tap; B-05: so does the weekly long video, sent here by film-to-inbox as a release asset). The inbox is also checked
+#      every 30 minutes, because a push made by a workflow's own token does not start other workflows.
+#      After the upload the workflow removes the file from the inbox and records it (publish.json).
+#   2. Actions tab, "Run workflow", with the render attached to a GitHub release (dry run unless "live").
+#   3. publish/tiktok/<brand>/<video-id>.mp4 (the TikTok cut, put there by film-to-inbox) goes to the
+#      founder's TikTok inbox as a draft; the founder taps Post in the TikTok app. A failed draft stays
+#      for the next run; tiktok.json marks it done.
+#   4. publish/facebook/<brand>/<video-id>.mp4 (the Instagram cut, put there by film-to-inbox once Facebook is connected)
+#      goes to the Facebook Page as a Reel with the Instagram caption and the AI label, public at the same slot as the
+#      YouTube Short (so the one-at-a-time spacing holds). It waits for publish.json; facebook.json marks it done.
+#      Needs FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN; without them the step does nothing.
+# The publisher's own rules still apply: kill switch, QA, approval for long videos, private upload with a
+# publishAt time (or 10 minutes after the upload when the video has publish_now.json), and the AI label.
+# A video that already has publish.json, or whose title is already among the channel's uploads, is never uploaded again.
+# Runs on the founder's own self-hosted runner DU015-publish (label "publish"), kept apart from renders so uploads never queue.
+name: publish
+on:
+  push:
+    branches: [main]
+    paths: ["publish/inbox/*/*.mp4", "publish/tiktok/*/*.mp4", "publish/facebook/*/*.mp4", ".github/workflows/publish.yml"]
+  schedule:
+    - cron: "*/30 * * * *"
+  # film-to-inbox sends this right after it commits a film: its own push starts nothing, and the schedule above
+  # fired only about once a day (14-15 December), so a QA-passed Short waited hours for its upload.
+  repository_dispatch:
+    types: [publish-inbox]
+  workflow_dispatch:
+    inputs:
+      video: {description: "video id (videos/<brand>/<id>)", required: true}
+      brand: {description: "brand slug (empty = brands/DEFAULT)", required: false, default: ""}
+      release: {description: "release tag that holds the rendered file", required: true}
+      asset: {description: "file name of the render in that release (.mp4)", required: true}
+      live: {description: "really upload (unticked = dry run)", type: boolean, default: false}
+permissions:
+  contents: write
+concurrency: {group: publish, cancel-in-progress: false}
+jobs:
+  publish:
+    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
+    runs-on: ${{ vars.PUBLISH_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+      FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Catch up with main
+        # A run queued behind another (push + repository_dispatch for the same film, 16 Dec) checked out the
+        # older commit, missed the first run's publish.json and uploaded the stomach-growl Short a second time.
+        if: github.ref == 'refs/heads/main'
+        run: git fetch -q origin main && git merge -q --ff-only FETCH_HEAD
+      - name: Anything to upload?
+        id: work
+        run: |
+          # Any file in any of the three folders (ls with several globs fails when one of them is empty).
+          found=""
+          for f in publish/inbox/*/*.mp4 publish/tiktok/*/*.mp4 publish/facebook/*/*.mp4; do [ -f "$f" ] && found=1 && break; done
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -n "$found" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The inbox is empty."; echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+          # Uploads whose cover has not reached YouTube yet (refused, or set before processing) get a retry.
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import glob, json
+          def due(r):
+              t = str(r.get("thumbnail", ""))
+              return r.get("youtube_id") and not t.startswith("set after processing") and t != "none" and r.get("thumbnail_tries", 0) < 12
+          print("thumbs=" + ("true" if any(due(json.load(open(f))) for f in glob.glob("videos/*/*/publish.json")) else "false"))
+          PY
+      - uses: actions/setup-python@v5
+        if: steps.work.outputs.go == 'true' || steps.work.outputs.thumbs == 'true'
+        with: {python-version: "3.12"}
+      - if: steps.work.outputs.go == 'true' || steps.work.outputs.thumbs == 'true'
+        run: pip install --quiet pyyaml pillow numpy requests "google-api-python-client>=2.100" "google-auth>=2.20"
+      - name: List the videos to upload
+        if: steps.work.outputs.go == 'true'
+        env:
+          IN_VIDEO: ${{ inputs.video }}
+          IN_BRAND: ${{ inputs.brand || vars.BRAND }}
+          IN_RELEASE: ${{ inputs.release }}
+          IN_ASSET: ${{ inputs.asset }}
+        run: |
+          : > queue.txt
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            dir="videos/$IN_BRAND/$IN_VIDEO"
+            test -f "$dir/video.json" || { echo "no such video: $dir"; exit 1; }
+            kind=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['kind'])" "$dir/video.json")
+            mkdir -p "$dir/render"
+            gh release download "$IN_RELEASE" --pattern "$IN_ASSET" --output "$dir/render/$kind.mp4"
+            echo "$IN_BRAND $IN_VIDEO" >> queue.txt
+          else
+            for f in publish/inbox/*/*.mp4; do
+              [ -f "$f" ] || continue
+              brand=$(basename "$(dirname "$f")"); id=$(basename "$f" .mp4); dir="videos/$brand/$id"
+              test -f "$dir/video.json" || { echo "::error::no such video: $dir"; exit 1; }
+              kind=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['kind'])" "$dir/video.json")
+              mkdir -p "$dir/render"; cp "$f" "$dir/render/$kind.mp4"
+              echo "$brand $id" >> queue.txt
+            done
+          fi
+          cat queue.txt
+      - name: Publish
+        id: youtube
+        if: steps.work.outputs.go == 'true'
+        run: |
+          set -o pipefail
+          live="${{ (github.event_name != 'workflow_dispatch' || inputs.live) && '--live' || '' }}"
+          failed=0
+          while read -r brand id; do
+            if [ -f "videos/$brand/$id/publish.json" ]; then echo "$id was already uploaded; skipping"; continue; fi
+            BRAND="$brand" python -m channelkit publish "$id" $live > "result-$id.json" || failed=1
+            cat "result-$id.json" | tee -a publish-result.json
+            # already_uploaded: publish.json or the channel's own uploads list already has it, so nothing went up twice.
+            if [ -n "$live" ] && ! python -c "import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r.get('uploaded') or r.get('already_uploaded') else 1)" "result-$id.json"; then
+              echo "::error::$id was not uploaded: $(python -c "import json,sys; print(json.load(open(sys.argv[1])).get('reason','see log'))" "result-$id.json" 2>/dev/null)"
+              failed=1
+            fi
+          done < queue.txt
+          exit $failed
+      - name: Set Short covers on YouTube
+        # cover.png as the YouTube thumbnail of uploads whose cover was refused ("too many thumbnails recently")
+        # or set before YouTube had processed the video, which leaves a random frame on the channel's Shorts tab.
+        # A few per run, newest first, each retried at most every 6 hours.
+        if: always() && steps.work.outputs.thumbs == 'true' && github.event_name != 'workflow_dispatch'
+        continue-on-error: true
+        run: |
+          for b in videos/*/; do
+            b=$(basename "$b")
+            python -m channelkit --brand "$b" thumbnails --live || echo "::warning::thumbnail retry failed for $b"
+          done
+      - name: Send TikTok drafts
+        # Unaudited TikTok apps can only post privately, so the TikTok cut goes to the founder's TikTok
+        # inbox as a draft (caption and AI label are set in the app when they tap Post).
+        if: always() && steps.work.outputs.go == 'true' && github.event_name != 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          TIKTOK_REFRESH_TOKEN_OUT: ${{ runner.temp }}/tiktok_refresh_token
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: |
+          [ -n "$TIKTOK_REFRESH_TOKEN" ] || { echo "TikTok is not connected; skipping"; exit 0; }
+          failed=0; : > tiktok-queue.txt
+          for f in publish/tiktok/*/*.mp4; do
+            [ -f "$f" ] || continue
+            brand=$(basename "$(dirname "$f")"); id=$(basename "$f" .mp4); dir="videos/$brand/$id"
+            if [ -f "$dir/tiktok.json" ]; then echo "$id is already on TikTok; skipping"; continue; fi
+            test -f "$dir/video.json" || { echo "::error::no such video: $dir"; failed=1; continue; }
+            mkdir -p "$dir/render"; cp "$f" "$dir/render/short-tiktok.mp4"
+            # A rotated refresh token is used for the next video in this run too.
+            [ -s "$TIKTOK_REFRESH_TOKEN_OUT" ] && export TIKTOK_REFRESH_TOKEN="$(cat "$TIKTOK_REFRESH_TOKEN_OUT")"
+            python -m channelkit --brand "$brand" tiktok-post "$id" --live --draft > "tiktok-$id.json" || failed=1
+            cat "tiktok-$id.json"
+            python -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('uploaded') else 1)" "tiktok-$id.json" \
+              && echo "$brand $id" >> tiktok-queue.txt \
+              || { echo "::warning::$id did not reach TikTok; the next run tries again"; failed=1; }
+          done
+          # The draft carries no caption (TikTok's limit), so the founder gets it by email to paste.
+          python tools/mail_published.py --tiktok tiktok-queue.txt || true
+          exit $failed
+      - name: Post Facebook Reels
+        # The Instagram cut and caption, as a Reel on the Facebook Page, public at the YouTube slot (publish.json).
+        # A video whose YouTube upload has not happened yet stays for the next run.
+        if: always() && steps.work.outputs.go == 'true' && github.event_name != 'workflow_dispatch'
+        continue-on-error: true
+        run: |
+          [ -n "$FB_PAGE_ID" ] && [ -n "$FB_PAGE_ACCESS_TOKEN" ] || { echo "Facebook is not connected; skipping"; exit 0; }
+          failed=0
+          for f in publish/facebook/*/*.mp4; do
+            [ -f "$f" ] || continue
+            brand=$(basename "$(dirname "$f")"); id=$(basename "$f" .mp4); dir="videos/$brand/$id"
+            if [ -f "$dir/facebook.json" ]; then echo "$id is already on Facebook; skipping"; continue; fi
+            test -f "$dir/video.json" || { echo "::error::no such video: $dir"; failed=1; continue; }
+            mkdir -p "$dir/render"; cp "$f" "$dir/render/short-instagram.mp4"
+            python -m channelkit --brand "$brand" facebook-post "$id" --live > "facebook-$id.json" || failed=1
+            cat "facebook-$id.json"
+            python -c "import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r.get('uploaded') or r.get('already_uploaded') or r.get('skipped') else 1)" "facebook-$id.json" \
+              || { echo "::warning::$id did not reach Facebook: $(python -c "import json,sys; print(json.load(open(sys.argv[1])).get('reason','see log'))" "facebook-$id.json" 2>/dev/null); the next run tries again"; failed=1; }
+          done
+          exit $failed
+      - name: Save the rotated TikTok refresh token
+        # TikTok can retire a refresh token once used; the newest one goes back into GitHub Secrets.
+        # Needs TIKTOK_SECRET_WRITER (fine-grained token, "Secrets: write" on this repository only).
+        if: always() && steps.work.outputs.go == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.TIKTOK_SECRET_WRITER }}
+          NEW_TOKEN_FILE: ${{ runner.temp }}/tiktok_refresh_token
+        run: |
+          [ -s "$NEW_TOKEN_FILE" ] || { echo "no new refresh token"; exit 0; }
+          if [ "$(cat "$NEW_TOKEN_FILE")" = "$TIKTOK_REFRESH_TOKEN" ]; then echo "refresh token unchanged"; rm -f "$NEW_TOKEN_FILE"; exit 0; fi
+          [ -n "$GH_TOKEN" ] || { echo "::error::TikTok rotated the refresh token but TIKTOK_SECRET_WRITER is not set"; rm -f "$NEW_TOKEN_FILE"; exit 1; }
+          gh secret set TIKTOK_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY" < "$NEW_TOKEN_FILE"
+          rm -f "$NEW_TOKEN_FILE"; echo "refresh token rotated and saved"
+      - name: Record the upload and empty the inbox
+        if: always() && (steps.work.outputs.go == 'true' || steps.work.outputs.thumbs == 'true') && (github.event_name != 'workflow_dispatch' || inputs.live)
+        continue-on-error: true
+        run: |
+          # Empty the inbox only for videos that really uploaded; a refused one stays for a retry.
+          for f in publish/inbox/*/*.mp4; do
+            [ -f "$f" ] || continue
+            b=$(basename "$(dirname "$f")"); i=$(basename "$f" .mp4)
+            [ -f "videos/$b/$i/publish.json" ] && git rm -q "$f"
+          done
+          for f in publish/tiktok/*/*.mp4; do
+            [ -f "$f" ] || continue
+            b=$(basename "$(dirname "$f")"); i=$(basename "$f" .mp4)
+            [ -f "videos/$b/$i/tiktok.json" ] && git rm -q "$f"
+          done
+          for f in publish/facebook/*/*.mp4; do
+            [ -f "$f" ] || continue
+            b=$(basename "$(dirname "$f")"); i=$(basename "$f" .mp4)
+            [ -f "videos/$b/$i/facebook.json" ] && git rm -q "$f"
+          done
+          for f in videos/*/*/publish.json videos/*/*/tiktok.json videos/*/*/facebook.json videos/*/*/video.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet && exit 0
+          # the bot's name for the commit and for `git pull --rebase` after a rejected push (a rebase without it fails,
+          # 18 December: an Instagram Reel went up but its record never reached main)
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Record YouTube, TikTok and Facebook uploads and empty the publish inbox"
+          # A film pushed to main during the upload made this push fail, so publish.json never reached main and the
+          # next run could upload the same video again. Rebase and retry until the record lands.
+          for n in 1 2 3 4 5; do
+            git push && exit 0
+            sleep $((n * 5)); git pull -q --rebase origin main || { git rebase --abort; exit 1; }
+          done
+          echo "::error::could not record the upload on main; the channel check stops a second upload"; exit 1
+      - name: Email the founder a copy of each upload
+        # The founder asked for a copy by email, with no approval step before publishing.
+        if: always() && steps.work.outputs.go == 'true' && (github.event_name != 'workflow_dispatch' || inputs.live)
+        continue-on-error: true
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: python tools/mail_published.py queue.txt
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.work.outputs.go == 'true'
+        with: {name: "publish-result", path: publish-result.json, if-no-files-found: ignore, retention-days: 1}   # a log only; nothing downloads it

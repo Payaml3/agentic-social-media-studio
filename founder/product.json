@@ -1,0 +1,6 @@
+{
+  "about": "The product backlog: what the venture could build, research or prepare next, ranked by RICE score (reach x impact x confidence / effort in weeks). Owned by the product director (`product-cycle` skill); change it with `python tools/product.py`. A ticket delivering an item carries the label pb:<id>.",
+  "reviewed": null,
+  "review_every_days": 7,
+  "items": []
+}

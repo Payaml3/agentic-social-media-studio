@@ -1,0 +1,68 @@
+{
+  "about": "Pipelines for the non-code objectives: one GitHub issue per person or firm, labelled pipeline, pipeline:<id> and stage:<stage>, with Next, Due, Owner (and Amount) lines in the body. Only the founder edits this file. objective and key_result link a pipeline to founder/goals.json; measure (count or amount) and counts_from (a stage) say what feeds that key result. Use tools/pipelines.py.",
+  "currency": "USD",
+  "pipelines": [
+    {
+      "id": "cofounder",
+      "title": "Co-founder",
+      "objective": "",
+      "key_result": "",
+      "measure": "count",
+      "counts_from": "signed",
+      "stages": [
+        "sourced",
+        "intro call",
+        "deep dive",
+        "trial project",
+        "terms",
+        "signed"
+      ]
+    },
+    {
+      "id": "design-partners",
+      "title": "Design partners",
+      "objective": "",
+      "key_result": "",
+      "measure": "count",
+      "counts_from": "pilot signed",
+      "stages": [
+        "target",
+        "interview",
+        "demo",
+        "onboarding",
+        "pilot signed"
+      ]
+    },
+    {
+      "id": "advisors",
+      "title": "Advisors",
+      "objective": "",
+      "key_result": "",
+      "measure": "count",
+      "counts_from": "engaged",
+      "stages": [
+        "shortlist",
+        "call",
+        "proposal",
+        "engaged"
+      ]
+    },
+    {
+      "id": "investors",
+      "title": "Investors",
+      "objective": "",
+      "key_result": "",
+      "measure": "amount",
+      "counts_from": "committed",
+      "target_amount": null,
+      "amounts": true,
+      "stages": [
+        "target",
+        "intro",
+        "first meeting",
+        "diligence",
+        "committed"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+# Instagram Reels (the founder 2026-12-18): every Short goes to Instagram as a Reel at the same time as YouTube.
+# Instagram's API cannot schedule, so this runs a few minutes past every hour from 12:00 to 21:00 UTC (the London
+# slots, winter and summer) and posts each Short whose YouTube slot has come (channelkit instagram-post).
+# The backfill runs at 07:30, 10:30 and 23:30 UTC: one older Short per run, skipping any already on the account
+# (posted by hand, same caption or title) and the ids in publishing.instagram_skip. Scheduled backfill runs post
+# only once publishing.instagram_backfill is true; until then they are dry runs that list what they would do.
+# The film comes from git history. instagram.json marks each one done. Nothing happens until the Page token
+# (FB_PAGE_ACCESS_TOKEN) carries the Instagram permissions.
+# Stories (the founder 2026-12-18): after the slot run, each Short whose Reel is up gets its first 15 s as a Story on
+# Instagram and the Facebook Page (channelkit stories-post, stories.json). A failed Story never fails the Reel run.
+name: instagram
+on:
+  schedule:
+    - cron: "4,24,44 12-21 * * *"
+    - cron: "30 7,10,23 * * *"
+  workflow_dispatch:
+    inputs:
+      backfill: {description: "post older Shorts (unticked = the Shorts whose slot just came)", type: boolean, default: false}
+      max: {description: "backfill: how many Shorts in this run", required: true, default: "1"}
+      live: {description: "really post (unticked = dry run)", type: boolean, default: true}
+permissions:
+  contents: write
+concurrency: {group: publish, cancel-in-progress: false}
+jobs:
+  reels:
+    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
+    runs-on: ${{ vars.S2S_AGENT_RUNNER || 'ubuntu-latest' }}   # founder 2026-12-18: our own runner, no Actions minutes
+    timeout-minutes: 30
+    env:
+      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+      FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IN_MAX: ${{ inputs.max || '1' }}
+      BACKFILL: ${{ (github.event.schedule == '30 7,10,23 * * *' || inputs.backfill) && 'true' || 'false' }}
+    steps:
+      - name: Instagram connected?
+        id: on
+        run: |
+          if [ -n "$FB_PAGE_ACCESS_TOKEN" ] && { [ -n "$IG_USER_ID" ] || [ -n "$FB_PAGE_ID" ]; }; then echo "go=true" >> "$GITHUB_OUTPUT"
+          else echo "Instagram is not connected; nothing to do"; echo "go=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.on.outputs.go == 'true'
+        # Full history without the old films' bytes; git fetches only the films it restores.
+        with: {ref: main, fetch-depth: 0, filter: "blob:none"}
+      - uses: actions/setup-python@v5
+        if: steps.on.outputs.go == 'true'
+        with: {python-version: "3.12"}
+      - if: steps.on.outputs.go == 'true'
+        run: pip install --quiet pyyaml pillow numpy requests
+      - name: Post the Reels
+        if: steps.on.outputs.go == 'true'
+        run: |
+          case "$IN_MAX" in ''|*[!0-9]*) echo "::error::max must be a number"; exit 1;; esac
+          live="${{ (github.event_name == 'schedule' || inputs.live) && '--live' || '' }}"
+          extra=""
+          if [ "$BACKFILL" = true ]; then
+            extra="--backfill --max $IN_MAX"
+            on=$(python -c "import yaml; c=yaml.safe_load(open('brands/'+open('brands/DEFAULT').read().strip()+'/config.yaml')); print(str(bool((c.get('publishing') or {}).get('instagram_backfill'))).lower())")
+            if [ "${{ github.event_name }}" = schedule ] && [ "$on" != true ]; then
+              echo "publishing.instagram_backfill is off: dry run"; live=""
+            fi
+          fi
+          python -m channelkit instagram-post $extra $live | tee result.json
+          python -c "import json,sys; r=json.load(open('result.json')); bad=[x for x in r if not (x.get('uploaded') or x.get('already_uploaded') or x.get('dry_run') or x.get('waiting'))]; [print('::warning::', x['video'], x.get('reason')) for x in bad]; sys.exit(1 if bad and not any(x.get('uploaded') for x in r) else 0)"
+      - name: Post new Facebook Reels
+        # New Shorts go live on Facebook with YouTube and Instagram (the founder 2026-12-18), even when the publish run
+        # had no Facebook cut for them: scheduled for the slot when it is ahead, posted now when it just came.
+        if: steps.on.outputs.go == 'true' && env.BACKFILL != 'true' && env.FB_PAGE_ID != ''
+        continue-on-error: true
+        run: |
+          live="${{ (github.event_name == 'schedule' || inputs.live) && '--live' || '' }}"
+          python -m channelkit facebook-backfill --fresh $live
+      - name: Post the Stories
+        if: steps.on.outputs.go == 'true' && env.BACKFILL != 'true'
+        continue-on-error: true
+        run: |
+          # This runner may have no ffmpeg and no sudo: a static ffmpeg from pip (ffprobe is optional here).
+          if ! command -v ffmpeg; then
+            pip install --quiet imageio-ffmpeg && mkdir -p "$RUNNER_TEMP/bin"
+            ln -sf "$(python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/bin/ffmpeg"
+            export PATH="$RUNNER_TEMP/bin:$PATH"
+          fi
+          live="${{ (github.event_name == 'schedule' || inputs.live) && '--live' || '' }}"
+          python -m channelkit stories-post $live | tee stories-result.json
+          python -c "import json; [print('::warning::Story', x['video'], p, e) for x in json.load(open('stories-result.json')) for p, e in (x.get('errors') or {}).items()]"
+      - name: Record it
+        if: always() && steps.on.outputs.go == 'true'
+        run: |
+          for f in videos/*/*/instagram.json videos/*/*/stories.json videos/*/*/facebook.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet && exit 0
+          # the bot's name for the commit and for `git pull --rebase` after a rejected push (a rebase without it fails,
+          # 18 December: an Instagram Reel went up but its record never reached main)
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Record the Instagram and Facebook Reels and Stories"
+          for n in 1 2 3 4 5; do
+            git push && exit 0
+            sleep $((n * 5)); git pull -q --rebase origin main || { git rebase --abort; exit 1; }
+          done
+          echo "::error::could not record the Instagram post on main"; exit 1

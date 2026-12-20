@@ -1,0 +1,29 @@
+{
+  "_doc": "CC0 zip packs for the local 3D library. Key: <source>/<pack>. 'licence' must be 'CC0 1.0' (checked on the pack's own page) or assets.py refuses the pack. 'url' is a direct zip link; leave it null when the site needs a click-through (itch.io), then run `assets.py add-pack <key> <zip>` once. See docs/3d-libraries.md.",
+  "packs": {
+    "quaternius/ultimate-nature": {
+      "page": "https://quaternius.itch.io/150-lowpoly-nature-models",
+      "licence": "CC0 1.0",
+      "url": null,
+      "has": "150 low-poly trees, rocks, plants, bushes"
+    },
+    "quaternius/stylized-nature-megakit": {
+      "page": "https://quaternius.itch.io/stylized-nature-megakit",
+      "licence": "CC0 1.0",
+      "url": null,
+      "has": "stylized trees, plants, rocks; ships glTF"
+    },
+    "quaternius/textured-trees": {
+      "page": "https://quaternius.itch.io/textured-lowpoly-trees",
+      "licence": "CC0 1.0",
+      "url": null,
+      "has": "60 textured low-poly trees"
+    },
+    "kaykit/block-bits": {
+      "page": "https://kaylousberg.itch.io/block-bits",
+      "licence": "CC0 1.0",
+      "url": null,
+      "has": "blocky voxel-style tiles and props (free tier only)"
+    }
+  }
+}

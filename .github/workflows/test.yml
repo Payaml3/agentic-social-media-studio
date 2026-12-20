@@ -1,0 +1,22 @@
+# Tests and the brand-leak check on every pull request and push to main. Free on GitHub's runner.
+name: test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - run: pip install -e .[dev]
+      - run: python -m pytest -q
+      - name: No brand names or personal details in the engine (engine repo only)
+        if: github.repository == 'Payaml3/agentic-social-media-studio'
+        run: python tools/engine.py check

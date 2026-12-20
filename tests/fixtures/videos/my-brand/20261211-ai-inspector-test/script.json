@@ -1,0 +1,61 @@
+{
+  "note": "engine test only: never published (stage idea). Beats 0-1 check the inspector fails the known-bad first clips; beats 2-3 run the full generate, inspect, retry, fallback loop.",
+  "beats": [
+    {
+      "text": "Inspector test: the first street clip, where the parked cars slid backwards.",
+      "scene": {
+        "kind": "gen",
+        "mascot": "none",
+        "gen": {
+          "judge_file": "fixtures/bad-backwards-cars.mp4",
+          "image": "Low camera angle on a wet city street at night in the rain, small shops with glowing neon signs and lit windows, parked cars along the kerb, a traffic light glowing green, puddles reflecting orange street lamps, deep blue night sky, a small shop window on the right with a bright square poster",
+          "motion": "Slow dolly forward toward the shop window",
+          "people": false,
+          "moving": "nothing but the camera; parked cars stay still"
+        }
+      }
+    },
+    {
+      "text": "Inspector test: the first window clip, where a stranger walked in.",
+      "scene": {
+        "kind": "gen",
+        "mascot": "none",
+        "gen": {
+          "judge_file": "fixtures/bad-stranger.mp4",
+          "image": "Close-up of a small shop window at night in the rain on the same wet city street, a bright square poster behind the glass lit by a cool white lamp, raindrops running down the glass, pink neon ring sign beside the window, orange street lamp glow, deep blue night",
+          "motion": "Slow push in toward the poster",
+          "people": false,
+          "moving": "nothing but the camera"
+        }
+      }
+    },
+    {
+      "text": "Every QR code you've ever scanned hides three big squares, and your phone looks for exactly those.",
+      "scene": {
+        "kind": "gen",
+        "mascot": "none",
+        "gen": {
+          "image": "Low camera angle on a wet city street at night in the rain, small shops with glowing neon signs and lit windows, parked cars along the kerb, a traffic light glowing green, puddles reflecting orange street lamps, deep blue night sky, a small shop window on the right with a bright square poster",
+          "motion": "Fast smooth dolly forward low over the wet road toward the lit shop window on the right, camera moving steadily the whole shot, rain streaking down, neon flickering, puddle reflections rippling",
+          "seconds": 5,
+          "people": false,
+          "moving": "nothing but the camera, rain and neon flicker; parked cars stay still"
+        }
+      }
+    },
+    {
+      "text": "Up close, the poster in the window is where the story starts.",
+      "scene": {
+        "kind": "gen",
+        "mascot": "none",
+        "gen": {
+          "image": "Close-up of a small shop window at night in the rain on the same wet city street, a bright square poster behind the glass lit by a cool white lamp, raindrops running down the glass, pink neon ring sign beside the window, orange street lamp glow, deep blue night",
+          "motion": "Steady push in toward the poster behind the glass until it fills the frame, raindrops sliding down the window, soft neon flicker, empty street",
+          "seconds": 4,
+          "people": false,
+          "moving": "nothing but the camera, rain and neon flicker; parked cars stay still"
+        }
+      }
+    }
+  ]
+}

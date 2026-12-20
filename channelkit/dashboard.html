@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<title>Channels · control room</title>
+<style>
+  @font-face { font-family:"Inter Display"; font-weight:900; font-display:swap; src:url(data:font/woff2;base64,/*FONT*/) format("woff2"); }
+  :root {
+    /* My Brand palette (brands/my-brand/brand.md); --signal and --cyan follow each brand's config. */
+    --bg:#0B1B2B; --rail:#081522; --surface:#10233A; --sunk:#0A1828; --raise:#163049; --line:#1F3A55; --line-strong:#2D4E6E;
+    --ink:#F4F1EA; --muted:#A9B7C6; --faint:#7F93A8;
+    --teal:#0F6B6B; --cyan:#3EE6E0; --signal:#FF7A1A;
+    --ok:#46C98A; --warn:#E9BC45; --bad:#F2706D;
+    --display:"Inter Display", system-ui, sans-serif;
+    --r:10px;
+  }
+  * { box-sizing:border-box; }
+  html { scrollbar-color:var(--line-strong) var(--bg); }
+  ::selection { background:var(--cyan); color:var(--bg); }
+  ::-webkit-scrollbar { width:10px; height:10px; } ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--line-strong); border-radius:10px; border:2px solid var(--bg); }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
+  a { color:var(--cyan); text-decoration:none; text-underline-offset:3px; }
+  a:hover { text-decoration:underline; }
+  :focus-visible { outline:2px solid var(--cyan); outline-offset:2px; border-radius:6px; }
+  code { font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--sunk); border:1px solid var(--line); border-radius:5px; padding:1px 6px; }
+  svg.i { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* Shell: a rail on the left, the view on the right. */
+  .app { display:grid; grid-template-columns:232px minmax(0,1fr); min-height:100vh; background:linear-gradient(to right,var(--rail) 232px,var(--bg) 232px); }
+  .rail { background:var(--rail); border-right:1px solid var(--line); padding:20px 14px; display:flex; flex-direction:column; gap:22px;
+          position:sticky; top:0; height:100vh; }
+  .mark { display:flex; gap:10px; align-items:center; padding:0 6px; }
+  .mark svg { width:34px; height:34px; flex:none; }
+  .mark b { font:900 17px/1.1 var(--display); letter-spacing:-.01em; display:block; }
+  .mark span { color:var(--muted); font-size:12px; }
+  .brandpick { width:100%; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:7px 9px; font:inherit; font-size:13.5px; }
+  .nav { display:flex; flex-direction:column; gap:2px; }
+  .nav a { display:flex; align-items:center; gap:11px; padding:9px 10px; border-radius:8px; color:var(--muted); font-weight:550; }
+  .nav a:hover { background:var(--surface); color:var(--ink); text-decoration:none; }
+  .nav a[aria-current="page"] { background:var(--teal); color:var(--ink); }
+  .nav .count { margin-left:auto; min-width:22px; text-align:center; font-size:12px; font-weight:700; border-radius:999px; padding:0 7px;
+                background:var(--signal); color:#1A0E04; }
+  .nav .count.bad { background:var(--bad); color:#2A0807; }
+  .railfoot { margin-top:auto; display:flex; flex-direction:column; gap:8px; font-size:12.5px; color:var(--faint); padding:0 6px; }
+  .live { display:inline-flex; align-items:center; gap:7px; color:var(--muted); }
+  .live i { width:8px; height:8px; border-radius:50%; background:var(--faint); }
+  .live.on i { background:var(--ok); } .live.off i { background:var(--warn); }
+
+  main:focus { outline:none; }
+  main { padding:28px clamp(16px,3vw,40px) 56px; max-width:1440px; width:100%; }
+  .viewhead { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:flex-end; justify-content:space-between; margin-bottom:22px; }
+  .viewhead h1 { font:900 clamp(26px,3vw,34px)/1.05 var(--display); letter-spacing:-.02em; margin:0; text-wrap:balance; }
+  .viewhead p { margin:6px 0 0; color:var(--muted); max-width:72ch; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:18px; }
+  .s12 { grid-column:span 12; } .s8 { grid-column:span 8; } .s7 { grid-column:span 7; } .s5 { grid-column:span 5; } .s4 { grid-column:span 4; } .s6 { grid-column:span 6; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:18px 20px; min-width:0; }
+  .panel > h2, .ph h2 { font:900 18px/1.2 var(--display); letter-spacing:-.005em; margin:0 0 4px; }
+  .ph { display:flex; gap:12px; align-items:baseline; justify-content:space-between; flex-wrap:wrap; margin-bottom:14px; }
+  .ph p, .sub { color:var(--muted); font-size:13px; margin:0; }
+  .panel h3 { font-size:13.5px; font-weight:650; margin:18px 0 8px; color:var(--ink); }
+  .empty { color:var(--muted); font-size:13.5px; margin:0; }
+  .note { color:var(--faint); font-size:12.5px; margin:10px 0 0; }
+
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600;
+          border:1px solid var(--line-strong); color:var(--muted); white-space:nowrap; }
+  .pill.ok { color:var(--ok); border-color:color-mix(in srgb,var(--ok) 55%,transparent); }
+  .pill.warn { color:var(--warn); border-color:color-mix(in srgb,var(--warn) 55%,transparent); }
+  .pill.bad { color:var(--bad); border-color:color-mix(in srgb,var(--bad) 55%,transparent); }
+  .pill.sig { color:var(--signal); border-color:color-mix(in srgb,var(--signal) 55%,transparent); }
+  .dot { width:8px; height:8px; border-radius:50%; background:currentColor; flex:none; }
+
+  /* The one loud thing: what needs the founder, or a calm all-clear line. */
+  .alert { display:flex; gap:12px; align-items:flex-start; padding:13px 16px; border-radius:var(--r); margin-bottom:18px;
+           background:var(--sunk); border:1px solid var(--line); }
+  .alert svg { color:var(--ok); margin-top:2px; }
+  .alert b { display:block; }
+  .alert.warn { border-color:color-mix(in srgb,var(--warn) 50%,var(--line)); background:color-mix(in srgb,var(--warn) 8%,var(--sunk)); } .alert.warn svg { color:var(--warn); }
+  .alert.bad { border-color:color-mix(in srgb,var(--bad) 55%,var(--line)); background:color-mix(in srgb,var(--bad) 10%,var(--sunk)); } .alert.bad svg { color:var(--bad); }
+  .alert span { color:var(--muted); font-size:13.5px; }
+
+  /* Signature: the listings grid. Platforms are the channels, programmes run left to right, a NOW line splits aired from next. */
+  .guide { overflow-x:auto; border:1px solid var(--line); border-radius:var(--r); background:var(--sunk); }
+  .guide table { border-collapse:separate; border-spacing:0; width:100%; min-width:860px; table-layout:fixed; }
+  .guide th, .guide td { border-bottom:1px solid var(--line); border-right:1px solid var(--line); padding:10px 12px; vertical-align:top; text-align:left; }
+  .guide tr > *:last-child { border-right:0; } .guide tbody tr:last-child > * { border-bottom:0; }
+  .guide thead th { background:var(--surface); font-weight:500; }
+  .guide .when { display:block; font-size:12px; color:var(--muted); font-weight:600; letter-spacing:.01em; }
+  .guide .prog { display:block; font-weight:650; font-size:13.5px; line-height:1.3; margin-top:3px; color:var(--ink);
+                 display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .guide .ch { width:176px; background:var(--surface); position:sticky; left:0; z-index:1; }
+  .guide .ch div { display:flex; align-items:center; gap:9px; font-weight:650; }
+  .guide .ch small { display:block; color:var(--faint); font-weight:500; font-size:12px; margin-left:27px; }
+  .guide .aired { background:color-mix(in srgb,var(--sunk) 70%,var(--bg)); }
+  .guide .aired .prog { color:var(--muted); }
+  .guide .now { border-left:3px solid var(--signal); }
+  .guide thead .now { position:relative; }
+  .guide thead .now::before { content:"NEXT"; position:absolute; top:-1px; left:-3px; background:var(--signal); color:#1A0E04;
+                              font:900 10.5px/1 var(--display); letter-spacing:.08em; padding:4px 7px 3px; border-radius:0 0 6px 0; }
+  .guide thead .now .when { margin-top:12px; }
+  .guide .later .when { color:var(--faint); }
+  .cell { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; }
+  .cell.on { color:var(--ok); } .cell.sched { color:var(--cyan); } .cell.wait { color:var(--faint); font-weight:500; } .cell.miss { color:var(--warn); }
+  .guide td.off { color:var(--faint); font-size:12.5px; background:repeating-linear-gradient(135deg, transparent 0 9px, color-mix(in srgb,var(--line) 45%,transparent) 9px 10px); }
+
+  /* Goal meters. */
+  .meter { margin-top:14px; }
+  .meter .top { display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+  .meter .num { font:900 28px/1 var(--display); letter-spacing:-.02em; }
+  .meter .num small { font:600 13px system-ui,sans-serif; color:var(--muted); letter-spacing:0; margin-left:6px; }
+  .meter .lab { color:var(--muted); font-size:13px; }
+  .track { height:8px; border-radius:8px; background:var(--sunk); border:1px solid var(--line); margin-top:9px; overflow:hidden; }
+  .track i { display:block; height:100%; min-width:3px; background:var(--signal); border-radius:8px; }
+  .track.cy i { background:var(--cyan); }
+  .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:16px; }
+  .stat { background:var(--sunk); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .stat b { font:900 20px/1.1 var(--display); display:block; margin-top:2px; }
+  .stat span { color:var(--muted); font-size:12.5px; }
+
+  /* Channels: one row per platform, its page and its dashboards. */
+  .plats { display:flex; flex-direction:column; }
+  .plat { display:grid; grid-template-columns:minmax(170px,1.2fr) minmax(120px,.8fr) minmax(0,2fr); gap:12px 18px; align-items:center;
+          padding:14px 0; border-top:1px solid var(--line); }
+  .plat:first-child { border-top:0; padding-top:4px; }
+  .plat .who { display:flex; align-items:center; gap:12px; min-width:0; }
+  .plat .logo { width:38px; height:38px; border-radius:9px; display:grid; place-items:center; background:var(--sunk); border:1px solid var(--line); color:var(--ink); flex:none; }
+  .plat .logo svg { width:20px; height:20px; }
+  .plat b { display:block; } .plat .handle { font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
+  .plat .links { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+  .btn { display:inline-flex; align-items:center; gap:7px; padding:7px 12px; border-radius:8px; border:1px solid var(--line-strong);
+         color:var(--ink); font-size:13px; font-weight:600; background:var(--raise); white-space:nowrap; transition:border-color .15s, background .15s; }
+  .btn:hover { text-decoration:none; border-color:var(--cyan); background:color-mix(in srgb,var(--cyan) 10%,var(--raise)); }
+  .btn.primary { background:var(--teal); border-color:var(--teal); }
+  .btn.primary:hover { background:color-mix(in srgb,var(--cyan) 18%,var(--teal)); }
+  .btn svg.i { width:14px; height:14px; }
+  .btn.ghost { background:transparent; border-style:dashed; color:var(--muted); }
+
+  /* Tables. */
+  .tw { overflow-x:auto; }
+  table.t { width:100%; border-collapse:collapse; font-size:13.5px; }
+  table.t th, table.t td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  table.t th { color:var(--muted); font-weight:600; font-size:12px; white-space:nowrap; }
+  table.t tr:last-child td { border-bottom:0; }
+  table.t tbody tr:hover td { background:color-mix(in srgb,var(--raise) 50%,transparent); }
+  td.num, th.num { text-align:right; }
+  td.wrap { max-width:46ch; color:var(--muted); }
+  dl.kv { display:grid; grid-template-columns:auto 1fr; gap:8px 16px; margin:0; font-size:13.5px; }
+  dl.kv dt { color:var(--muted); } dl.kv dd { margin:0; }
+
+  /* Content: queue columns, stage filter, the video list. */
+  .queue { display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:14px; }
+  .lane { background:var(--sunk); border:1px solid var(--line); border-radius:8px; padding:12px 14px; min-width:0; }
+  .lane h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
+  .lane ol, .lane ul { margin:0; padding-left:20px; } .lane li { margin:7px 0; }
+  .lane li::marker { color:var(--faint); }
+  .lane .why { color:var(--muted); font-size:12px; display:block; }
+  .lane li.next { font-weight:650; }
+  .tag { font-size:11.5px; color:var(--muted); border:1px solid var(--line-strong); border-radius:6px; padding:0 6px; margin-left:6px; white-space:nowrap; font-weight:500; }
+  .tag.self { color:var(--cyan); border-color:color-mix(in srgb,var(--cyan) 50%,transparent); }
+  .tag.soon, .tag.next { color:var(--signal); border-color:color-mix(in srgb,var(--signal) 50%,transparent); }
+  .stages { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .stages button { font:inherit; font-size:12.5px; font-weight:600; color:var(--muted); background:var(--sunk); border:1px solid var(--line);
+                   border-radius:999px; padding:4px 11px; cursor:pointer; display:inline-flex; gap:6px; }
+  .stages button b { color:var(--ink); }
+  .stages button:hover { border-color:var(--line-strong); color:var(--ink); }
+  .stages button[aria-pressed="true"] { background:var(--teal); border-color:var(--teal); color:var(--ink); }
+  .stages button:disabled { opacity:.45; cursor:default; }
+  .stages span { font-size:12.5px; font-weight:600; color:var(--muted); background:var(--sunk); border:1px solid var(--line); border-radius:999px; padding:4px 11px; display:inline-flex; gap:6px; }
+  .stages span b { color:var(--ink); } .stages span.zero { opacity:.5; }
+  .search { background:var(--sunk); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:7px 11px; font:inherit; font-size:13.5px; min-width:240px; }
+  .search::placeholder { color:var(--faint); }
+
+  /* System: the pipeline as steps, run dots. */
+  .steps { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; counter-reset:step; }
+  .step { background:var(--sunk); border:1px solid var(--line); border-radius:8px; padding:11px 13px; position:relative; }
+  .step.coming { border-style:dashed; opacity:.75; } .step.hot { border-color:color-mix(in srgb,var(--signal) 60%,var(--line)); }
+  .step h4 { margin:0; font-size:14px; } .step h4::before { counter-increment:step; content:counter(step) ". "; color:var(--faint); }
+  .step .by { color:var(--muted); font-size:12.5px; margin:2px 0 6px; }
+  .step ul { list-style:none; padding:0; margin:6px 0 0; font-size:13px; } .step li { margin:3px 0; }
+  .step .loop { color:var(--muted); font-size:12px; margin-left:16px; }
+  .step .count { position:absolute; top:9px; right:10px; background:var(--signal); color:#1A0E04; border-radius:999px; padding:0 8px; font-weight:700; font-size:12px; }
+  .run { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--line-strong); margin-right:7px; }
+  .run.success { background:var(--ok); } .run.failure, .run.timed_out, .run.startup_failure { background:var(--bad); }
+  .run.in_progress, .run.queued, .run.waiting, .run.pending { background:var(--warn); animation:blink 1.2s infinite; }
+  .run.cancelled, .run.skipped { background:var(--faint); }
+  @keyframes blink { 50% { opacity:.35; } }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; color:var(--muted); font-size:12.5px; margin-top:12px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; border:2px solid var(--line-strong); vertical-align:-1px; }
+  .kill { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border-radius:8px; background:var(--sunk); border:1px solid var(--line); margin-bottom:14px; }
+  .kill .dot { color:var(--ok); margin-top:6px; } .kill.on { border-color:var(--bad); } .kill.on .dot { color:var(--bad); }
+  .feed { list-style:none; padding:0; margin:0; } .feed li { padding:7px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .feed li:last-child { border-bottom:0; } .feed .ago { color:var(--faint); font-size:12px; margin-left:8px; }
+
+  /* Team: the agent graph. */
+  .graph { overflow-x:auto; }
+  .graph svg { display:block; min-width:900px; width:100%; height:auto; }
+  .graph .edge { stroke:var(--line-strong); stroke-width:2; fill:none; }
+  .graph .edge.flow { stroke:var(--signal); stroke-dasharray:6 6; animation:dash 1.2s linear infinite; }
+  .graph .edge.fb { stroke-dasharray:3 6; }
+  @keyframes dash { to { stroke-dashoffset:-24; } }
+  .graph .node circle.body { fill:var(--sunk); stroke:var(--line-strong); stroke-width:2; }
+  .graph .node.working circle.body { stroke:var(--ok); } .graph .node.blocked circle.body { stroke:var(--bad); }
+  .graph .node.queued circle.body { stroke:var(--warn); } .graph .node.owner circle.body { stroke:var(--cyan); }
+  .graph .node.working circle.ring { fill:none; stroke:var(--ok); stroke-width:2; transform-box:fill-box; transform-origin:center; animation:pulse 1.6s ease-out infinite; }
+  @keyframes pulse { from { opacity:.9; transform:scale(1); } to { opacity:0; transform:scale(1.5); } }
+  .graph text { fill:var(--ink); font:600 15px system-ui,sans-serif; text-anchor:middle; }
+  .graph text.t { font:500 12.5px system-ui,sans-serif; } .graph text.s { fill:var(--muted); font:12px system-ui,sans-serif; }
+  .graph .badge circle { fill:var(--signal); } .graph .badge text { fill:#1A0E04; font:700 11px system-ui,sans-serif; }
+
+  footer { color:var(--faint); font-size:12px; margin-top:28px; max-width:110ch; }
+  .view { animation:enter .28s cubic-bezier(.16,1,.3,1); }
+  @keyframes enter { from { opacity:.4; transform:translateY(4px); } }
+
+  @media (max-width: 1100px) { .s8,.s7,.s5,.s4,.s6 { grid-column:span 12; } .queue { grid-template-columns:1fr; } }
+  @media (max-width: 860px) {
+    .app { grid-template-columns:minmax(0,1fr); background:var(--bg); }
+    .rail { min-width:0; }
+    .guide .ch { width:128px; }
+    .railfoot .live span { display:none; }
+    .rail { position:sticky; height:auto; z-index:5; flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:10px 14px; border-right:0; border-bottom:1px solid var(--line); }
+    .mark span, .railfoot .built, .brandwrap { display:none; }
+    .nav { flex-direction:row; overflow-x:auto; order:3; width:100%; gap:4px; }
+    .nav a { padding:7px 10px; white-space:nowrap; }
+    .railfoot { margin:0 0 0 auto; flex-direction:row; }
+    .plat { grid-template-columns:1fr auto; } .plat .links { grid-column:1 / -1; justify-content:flex-start; }
+    main { padding-top:20px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="mark">
+      <svg viewBox="0 0 34 34" aria-hidden="true"><path d="M12 3l5 5 5-5" fill="none" stroke="var(--muted)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.5" y="8" width="29" height="22" rx="6" fill="var(--teal)"/><rect x="6.5" y="12" width="21" height="14" rx="3.5" fill="var(--bg)"/><circle cx="13" cy="18" r="1.9" fill="var(--cyan)"/><circle cx="21" cy="18" r="1.9" fill="var(--cyan)"/><path d="M13.5 22.2q3.5 2 7 0" fill="none" stroke="var(--cyan)" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <div><b id="brandname">Control room</b><span>Channel control room</span></div>
+    </div>
+    <div class="brandwrap" id="brandwrap" hidden><label class="sub" for="brandpick" style="display:block;margin:0 6px 4px">Brand</label><select id="brandpick" class="brandpick"></select></div>
+    <nav class="nav" id="nav" aria-label="Sections"></nav>
+    <div class="railfoot">
+      <span id="live" class="live" title="Waiting for the live function"><i></i><span>live: connecting…</span></span>
+      <span class="built">Built {{built}}</span>
+      <a id="repo" href="#" hidden>Repository</a>
+    </div>
+  </aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<script>
+const DATA = /*DATA*/null;
+const $ = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") el.className = v; else if (k === "style") el.style.cssText = v; else el.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) el.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return el;
+};
+const SVGNS = "http://www.w3.org/2000/svg";
+const S = (tag, attrs = {}, ...kids) => {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) el.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return el;
+};
+const fmt = n => (n === null || n === undefined || n === "") ? "–" : Number(n).toLocaleString("en-GB");
+const label = s => String(s || "").replace(/_/g, " ");
+const mode = m => m === "auto_after_qa" ? "automatic after QA" : m === "founder_approval" ? "owner approval" : label(m);
+const safe = u => /^https:\/\//.test(String(u || "")) ? u : null;   // only https links from the data
+const ext = (href, ...kids) => safe(href) ? $("a", {href, target: "_blank", rel: "noopener"}, ...kids) : $("span", {}, ...kids);
+
+// Icons: one stroke family, drawn here.
+const ICON = {
+  overview: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z",
+  content: "M4 7h16v13H4zM4 7l3-4M10 7l3-4M16 7l3-4M10 11l5 2.5-5 2.5z",
+  growth: "M4 19h16M5 15l4.5-4.5 3.5 3.5L19 7M15 7h4v4",
+  team: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.7c2 .7 3.2 2.5 3.5 5.3",
+  system: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",
+  check: "M5 12.5l4.5 4.5L19 7.5", alert: "M12 4l9 16H3zM12 10v4M12 17.2v.1", stop: "M8 3h8l5 5v8l-5 5H8l-5-5V8zM9 9l6 6M15 9l-6 6",
+  out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+  youtube: "M3 8.2c0-1.8 1.2-3 3-3.1C8 5 10 5 12 5s4 0 6 .1c1.8.1 3 1.3 3 3.1v7.6c0 1.8-1.2 3-3 3.1-2 .1-4 .1-6 .1s-4 0-6-.1c-1.8-.1-3-1.3-3-3.1zM10 9.2v5.6l4.8-2.8z",
+  instagram: "M7.5 3h9A4.5 4.5 0 0 1 21 7.5v9a4.5 4.5 0 0 1-4.5 4.5h-9A4.5 4.5 0 0 1 3 16.5v-9A4.5 4.5 0 0 1 7.5 3zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM17.2 6.8v.1",
+  facebook: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 8h-1.5A2.5 2.5 0 0 0 11 10.5V21M8.5 13h6",
+  tiktok: "M13 3v11.5a3.5 3.5 0 1 1-3.5-3.5M13 3c.4 2.6 2.4 4.6 5 5"
+};
+const icon = (name, cls = "i") => S("svg", {class: cls, viewBox: "0 0 24 24", "aria-hidden": "true"}, S("path", {d: ICON[name]}));
+
+if (DATA.repo) { const a = document.getElementById("repo"); a.href = DATA.repo; a.hidden = false; }
+
+// "0 6,18 * * *" -> "daily 06:00, 18:00 UTC"; anything else is shown as written.
+function cron(c) {
+  if (!c) return "";
+  const m = String(c).trim().split(/\s+/);
+  if (m.length === 5 && /^\d+$/.test(m[0]) && /^[\d,]+$/.test(m[1]) && m[2] === "*" && m[3] === "*") {
+    const t = m[1].split(",").map(h => `${h.padStart(2, "0")}:${m[0].padStart(2, "0")}`).join(", ");
+    const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const days = m[4] === "*" ? "daily" : m[4] === "1-5" ? "weekdays" : /^[\d,]+$/.test(m[4]) ? m[4].split(",").map(d => DAY[+d] || d).join(", ") : "days " + m[4];
+    return `${days} ${t} UTC`;
+  }
+  return c;
+}
+let LIVE = null;
+const RUNS = () => (LIVE && LIVE.ok && LIVE.runs) ? LIVE.runs : (DATA.runs || {});
+const who = n => String(n || "").startsWith("GitHub Actions") ? "GitHub's runner" : n;
+const RUNNER = {"self-hosted": "your runner", github: "GitHub's runner", depends: "set by a repo variable"};
+const ago = iso => { if (!iso) return ""; const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+function runDot(file) {
+  const r = RUNS()[file];
+  if (!r) return $("span", {class: "run", title: "no run seen yet"});
+  const state = r.status === "completed" ? (r.conclusion || "completed") : r.status;
+  return $("span", {class: "run " + state, title: `${state} · ${ago(r.at)}${r.runner ? " · on " + who(r.runner) : ""}`});
+}
+function wfTag(w) {
+  if (!w) return null;
+  return $("span", {}, " ", runDot(w.file), ext((DATA.repo || "") + "/actions/workflows/" + w.file, w.name),
+    $("span", {class: "tag" + (w.runner === "self-hosted" ? " self" : "")}, RUNNER[w.runner] || w.runner));
+}
+const failedRuns = () => Object.values(RUNS()).filter(r => r && r.status === "completed" && ["failure", "timed_out", "startup_failure"].includes(r.conclusion)).length;
+
+function panel(cls, title, sub, ...kids) {
+  return $("section", {class: "panel " + cls}, $("div", {class: "ph"}, $("h2", {}, title), sub ? $("p", {}, sub) : null), ...kids);
+}
+function meter(lab, current, target, cls = "") {
+  const pct = (current && target) ? Math.min(100, current / target * 100) : 0;
+  return $("div", {class: "meter"},
+    $("div", {class: "top"}, $("span", {class: "num"}, fmt(current), target ? $("small", {}, `of ${fmt(target)}`) : null),
+      $("span", {class: "lab"}, target ? `${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%` : "")),
+    $("div", {class: "lab"}, lab),
+    target ? $("div", {class: "track " + cls, role: "meter", "aria-valuemin": 0, "aria-valuemax": target, "aria-valuenow": current || 0, "aria-label": lab},
+      $("i", {style: `width:${pct}%`})) : null);
+}
+
+// ---------- Overview ----------
+const TZ = b => (b.publishing && b.publishing.timezone) || "Europe/London";
+function when(iso, b) {
+  const d = new Date(iso), tz = TZ(b);
+  const day = new Intl.DateTimeFormat("en-GB", {timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit"});
+  const today = day.format(new Date()), that = day.format(d), tmw = day.format(new Date(Date.now() + 864e5)), yst = day.format(new Date(Date.now() - 864e5));
+  const dn = that === today ? "Today" : that === tmw ? "Tomorrow" : that === yst ? "Yesterday"
+    : new Intl.DateTimeFormat("en-GB", {timeZone: tz, weekday: "short", day: "numeric", month: "short"}).format(d);
+  return `${dn} · ${new Intl.DateTimeFormat("en-GB", {timeZone: tz, hour: "2-digit", minute: "2-digit"}).format(d)}`;
+}
+function guide(b) {
+  const sc = b.schedule || {aired: [], next: []}, q = b.queue || {ready: [], filmed: []};
+  const cols = [
+    ...sc.aired.map(x => ({...x, state: "aired", head: when(x.at, b)})),
+    ...sc.next.map(x => ({...x, state: "sched", head: when(x.at, b)})),
+    ...q.filmed.map(x => ({...x, state: "filmed", head: "Filmed · gets the next slot"})),
+    ...q.ready.map(x => ({...x, state: "ready", head: "Needs filming on the Mac"}))
+  ].slice(0, 8);
+  const firstNext = cols.findIndex(c => c.state !== "aired");
+  const head = $("tr", {}, $("th", {class: "ch", scope: "col"}, $("span", {class: "when"}, `Times in ${TZ(b).split("/").pop().replace(/_/g, " ")}`)),
+    cols.map((c, i) => $("th", {scope: "col", class: [c.state === "aired" ? "aired" : "", i === firstNext ? "now" : "", ["ready", "filmed"].includes(c.state) ? "later" : ""].join(" ")},
+      $("span", {class: "when"}, c.head), $("span", {class: "prog", title: c.title}, c.title))));
+  const rows = (b.channels || []).map(p => {
+    const name = $("th", {class: "ch", scope: "row"}, $("div", {}, icon(p.id), p.name), $("small", {}, p.status));
+    if (p.status === "not planned") return $("tr", {}, name, $("td", {class: "off", colspan: cols.length}, "Not part of the plan for this brand."));
+    if (!p.posts && p.id !== "youtube" && p.status !== "connected") return $("tr", {}, name, $("td", {class: "off", colspan: cols.length},
+      `Not connected yet. Every Short goes here once it is${p.id === "tiktok" ? " (the publisher sends TikTok a draft first)" : ""}.`));
+    return $("tr", {}, name, cols.map((c, i) => {
+      const post = (c.posts || {})[p.id], cls = [c.state === "aired" ? "aired" : "", i === firstNext ? "now" : ""].join(" ");
+      let cell;
+      const pend = (c.pending || {})[p.id];
+      if (post && post.mode === "manual") cell = $("span", {class: "cell on"}, $("i", {class: "dot"}), "Posted by hand");
+      else if (post && post.mode === "draft") cell = $("span", {class: "cell sched"}, $("i", {class: "dot"}), "Draft in TikTok inbox");
+      else if (post && c.state === "aired") cell = post.url ? ext(post.url, $("span", {class: "cell on"}, $("i", {class: "dot"}), "On air")) : $("span", {class: "cell on"}, $("i", {class: "dot"}), "Posted");
+      else if (post) cell = $("span", {class: "cell sched"}, $("i", {class: "dot"}), "Scheduled");
+      else if (pend) cell = $("span", {class: "cell " + (pend.note === "Posted by hand" ? "on" : "wait")}, pend.at ? `${pend.note} · ${when(pend.at, b)}` : pend.note);
+      else if (c.state === "aired") cell = $("span", {class: "cell miss"}, "Missing");
+      else cell = $("span", {class: "cell wait"}, c.state === "sched" ? "Follows YouTube" : "Waiting");
+      return $("td", {class: cls}, cell);
+    }));
+  });
+  if (!cols.length) return $("p", {class: "empty"}, "Nothing aired or queued yet.");
+  return $("div", {class: "guide"}, $("table", {}, $("thead", {}, head), $("tbody", {}, rows)));
+}
+function attention(b) {
+  const p = b.publishing, q = b.queue || {ready: [], filmed: []}, sc = b.schedule || {next: []};
+  if (p.kill_switch) return $("div", {class: "alert bad", role: "status"}, icon("stop"),
+    $("div", {}, $("b", {}, "Publishing is stopped: the kill switch is on."), $("span", {}, "Nothing goes out on any platform until it is turned off (System, Publishing and safety).")));
+  if (b.awaiting.length) return $("div", {class: "alert warn", role: "status"}, icon("alert"),
+    $("div", {}, $("b", {}, `${b.awaiting.length} video${b.awaiting.length > 1 ? "s" : ""} wait for your approval.`),
+      $("span", {}, b.awaiting.map(v => v.title).join(" · "))));
+  if (!sc.next.length && !q.filmed.length) return $("div", {class: "alert warn", role: "status"}, icon("alert"),
+    $("div", {}, $("b", {}, "Nothing is scheduled to air."),
+      $("span", {}, q.ready.length ? `${q.ready.length} approved Short${q.ready.length > 1 ? "s" : ""} wait for the Mac to film them; the first is “${q.ready[0].title}”.`
+        : "No approved Shorts are ready either: the scriptwriter has been asked for more.")));
+  return $("div", {class: "alert", role: "status"}, icon("check"),
+    $("div", {}, $("b", {}, "Nothing needs you."), $("span", {}, `Shorts publish ${mode(p.shorts)}; long videos ${mode(p.long)}.`)));
+}
+function channels(b) {
+  return $("div", {class: "plats"}, (b.channels || []).map(p => {
+    const page = safe(p.page);
+    return $("div", {class: "plat"},
+      $("div", {class: "who"}, $("span", {class: "logo"}, icon(p.id)),
+        $("div", {style: "min-width:0"}, $("b", {}, p.name), $("span", {class: "handle"}, p.handle || (p.id === "facebook" ? "Page not set" : "–")))),
+      $("div", {}, $("span", {class: "pill " + (["posting", "connected"].includes(p.status) ? "ok" : p.status === "not connected yet" ? "warn" : "")}, $("i", {class: "dot"}), p.status),
+        $("div", {class: "sub", style: "margin-top:4px"}, p.posts ? `${fmt(p.posts)} post${p.posts > 1 ? "s" : ""} by the publisher` : "no posts yet")),
+      $("div", {class: "links"},
+        page ? $("a", {class: "btn primary", href: page, target: "_blank", rel: "noopener"}, `Open ${p.id === "youtube" ? "channel" : p.id === "facebook" ? "Page" : "profile"}`, icon("out"))
+          : safe(p.page_hint) ? $("a", {class: "btn ghost", href: p.page_hint, target: "_blank", rel: "noopener", title: "Find the Page, then put its address in channel.socials.facebook in the brand's config.yaml"}, "Find your Page", icon("out")) : null,
+        (p.links || []).map(l => safe(l.url) ? $("a", {class: "btn", href: l.url, target: "_blank", rel: "noopener"}, l.label, icon("out")) : null)));
+  }), (b.channels || []).some(p => p.id === "facebook" && !safe(p.page))
+    ? $("p", {class: "note"}, "Facebook: add the Page's address as channel.socials.facebook in brands/", b.slug, "/config.yaml and its button appears here.") : null);
+}
+function overview(b) {
+  const g = b.goal, m = (b.growth || {}).monetization || {}, q = b.queue || {ready: [], filmed: [], held: [], writing: []};
+  const due = g.due ? new Date(g.due + "T00:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"}) : "";
+  return [
+    attention(b),
+    $("div", {class: "grid"},
+      panel("s12", "On air", "What aired last and what goes out next, platform by platform. Click a live cell to open the post.", guide(b)),
+      panel("s5", "The goal", g.statement + (g.days_left !== null ? ` · ${fmt(g.days_left)} days left` : ""),
+        meter("Subscribers", g.subscribers.current, g.subscribers.target),
+        meter("Long-form watch hours, last 365 days", g.watch_hours.current, g.watch_hours.target, "cy"),
+        $("div", {class: "stats"},
+          $("div", {class: "stat"}, $("span", {}, "Median % watched"), $("b", {}, m.median_pct_watched !== undefined ? fmt(m.median_pct_watched) + "%" : "–"), $("span", {}, "aim 70%+")),
+          $("div", {class: "stat"}, $("span", {}, "Subs per 1,000 views"), $("b", {}, fmt(m.subs_per_1k)), $("span", {}, "aim 2+")),
+          $("div", {class: "stat"}, $("span", {}, "Views, 365 days"), $("b", {}, fmt(m.views_365d)), $("span", {}, due ? `due ${due}` : ""))),
+        $("p", {class: "note"}, b.stats_as_of ? `Channel numbers as of ${b.stats_as_of} (YouTube Analytics).` : "No channel numbers yet.")),
+      panel("s7", "Channels", "Each platform's page, studio and business dashboard.", channels(b)),
+      panel("s12", "Production", `${q.ready.length} approved Shorts ready for the Mac · ${q.filmed.length} filmed · ${q.writing.length + q.held.length} being written or checked`,
+        stageStrip(b, false), $("p", {class: "note"}, $("a", {href: "#content"}, "See the queue and every video →"))))
+  ];
+}
+
+// ---------- Content ----------
+let STAGE = "", QUERY = "";
+function stageStrip(b, interactive) {
+  const all = [...b.pipeline, ...(b.rejected ? [{stage: "rejected", count: b.rejected}] : [])];
+  if (!interactive) return $("div", {class: "stages"}, all.map(s => $("span", {class: s.count ? "" : "zero"}, label(s.stage), $("b", {}, s.count))));
+  return $("div", {class: "stages", role: "group", "aria-label": "Filter by stage"},
+    $("button", {type: "button", "data-stage": "", "aria-pressed": String(!STAGE)}, "All", $("b", {}, b.videos.length)),
+    all.map(s => $("button", {type: "button", "data-stage": s.stage, "aria-pressed": String(STAGE === s.stage), disabled: s.count ? null : ""}, label(s.stage), $("b", {}, s.count))));
+}
+function queue(b) {
+  const q = b.queue || {ready: [], held: [], filmed: [], writing: []};
+  const perDay = (b.cadence.caps || {}).shorts_per_day || 3, days = q.ready.length / perDay;
+  const li = (v, i) => $("li", {class: i === 0 ? "next" : ""}, v.title, i === 0 ? $("span", {class: "tag next"}, "next") : null,
+    $("span", {class: "tag"}, `hook ${v.hook}`), $("span", {class: "why"}, `${label(v.stage)} · ${v.created}`));
+  return panel("s12", "Production queue", `${q.ready.length} approved and ready, about ${days.toFixed(1)} day(s) of Shorts at ${perDay} a day. Ready means script, fact check and hook (${q.hook_min}+) all passed; the Mac films them in this order.`,
+    $("div", {class: "queue"},
+      $("div", {class: "lane"}, $("h3", {}, `Approved, waiting for the Mac (${q.ready.length})`),
+        q.ready.length ? $("ol", {}, q.ready.map(li)) : $("p", {class: "empty"}, "Nothing ready: the scriptwriter is asked for more.")),
+      $("div", {class: "lane"}, $("h3", {}, `Filmed, waiting for its slot (${q.filmed.length})`),
+        q.filmed.length ? $("ul", {}, q.filmed.map(v => $("li", {}, v.title, $("span", {class: v.qa ? "pill ok" : "pill bad", style: "margin-left:6px"}, v.qa ? "QA passed" : "QA failed"))))
+          : $("p", {class: "empty"}, "None right now.")),
+      $("div", {class: "lane"}, $("h3", {}, `Being written or checked (${q.writing.length + q.held.length})`),
+        (q.writing.length || q.held.length) ? $("ul", {},
+          q.writing.map(v => $("li", {}, v.title, $("span", {class: "why"}, `${label(v.stage)} · waits for the fact check`))),
+          q.held.map(v => $("li", {}, v.title, $("span", {class: "why"}, "held: " + v.why))))
+          : $("p", {class: "empty"}, "Nothing in writing."))));
+}
+function videoRows(b) {
+  const q = QUERY.toLowerCase();
+  const list = b.videos.filter(v => (!STAGE || v.stage === STAGE) && (!q || (v.title + " " + v.note).toLowerCase().includes(q)));
+  if (!list.length) return [$("tr", {}, $("td", {colspan: 6, class: "empty"}, "No videos match. Clear the search or pick another stage."))];
+  return list.map(v => $("tr", {}, $("td", {}, $("b", {style: "font-weight:600"}, v.title)), $("td", {}, v.kind), $("td", {}, label(v.stage)),
+    $("td", {}, v.qa === null ? "–" : v.qa ? $("span", {class: "pill ok"}, "passed") : $("span", {class: "pill bad", title: v.qa_fails.join(", ")}, "failed: " + v.qa_fails.join(", "))),
+    $("td", {style: "white-space:nowrap"}, v.updated), $("td", {class: "wrap"}, v.note)));
+}
+function content(b) {
+  const body = $("tbody", {}, videoRows(b));
+  const strip = stageStrip(b, true);
+  const search = $("input", {class: "search", type: "search", placeholder: "Search titles and notes", "aria-label": "Search videos", value: QUERY});
+  const count = $("p", {});
+  const refresh = () => { body.replaceChildren(...videoRows(b));
+    [...strip.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", String((x.dataset.stage || "") === STAGE))); };
+  strip.addEventListener("click", e => { const btn = e.target.closest("button"); if (!btn || btn.disabled) return; STAGE = btn.dataset.stage || ""; refresh(); });
+  search.addEventListener("input", () => { QUERY = search.value; refresh(); });
+  return [$("div", {class: "grid"}, queue(b),
+    $("section", {class: "panel s12"}, $("div", {class: "ph"}, $("h2", {}, `Videos (${b.videos.length})`), search, count), strip,
+      $("div", {class: "tw"}, $("table", {class: "t"},
+        $("thead", {}, $("tr", {}, ["Title", "Kind", "Stage", "QA", "Updated", "Last note"].map(h => $("th", {}, h)))), body))))];
+}
+
+// ---------- Growth ----------
+function growth(b) {
+  const gr = b.growth || {}, m = gr.monetization || {}, c = b.competitors;
+  const out = [];
+  if (!gr.as_of) out.push(panel("s12", "Daily growth report", null, $("p", {class: "empty"}, "No report yet: the analytics workflow writes it every morning.")));
+  else {
+    out.push(panel("s7", "Daily growth report", `As of ${gr.as_of}. Written by the analytics workflow every morning.`,
+      meter("Subscribers (Partner Program)", m.subscribers, m.subscribers_target),
+      meter("Median % watched (aim 70%+)", m.median_pct_watched, 70, "cy"),
+      meter("Subscribers per 1,000 views (aim 2+)", m.subs_per_1k, 2),
+      $("p", {class: "note"}, `Views in the last 365 days: ${fmt(m.views_365d)}. Shorts path: ${fmt(m.shorts_views_target_90d)} in 90 days.`)));
+    out.push(panel("s5", "Next changes", "Applied automatically, in this order.",
+      (m.levers || []).length ? $("ol", {style: "margin:0;padding-left:20px"}, m.levers.map(x => $("li", {style: "margin:0 0 10px"}, x))) : $("p", {class: "empty"}, "No changes queued.")));
+    out.push(panel("s12", "Running experiments", (gr.decided || []).length ? "Decided: " + gr.decided.map(d => `${d.status}: ${d.change}`).join(" · ") : "A verdict lands once enough videos are measured.",
+      (gr.experiments || []).length ? $("div", {class: "tw"}, $("table", {class: "t"}, $("thead", {}, $("tr", {}, ["Change", "Metric", "Before", "After", "Verdict"].map(h => $("th", {}, h)))),
+        $("tbody", {}, gr.experiments.map(e => $("tr", {}, $("td", {}, e.change), $("td", {}, label(e.metric)),
+          $("td", {class: "num"}, `${fmt(e.before)} (${e.before_n})`), $("td", {class: "num"}, `${fmt(e.after)} (${e.after_n})`),
+          $("td", {}, e.lift === null || e.lift === undefined ? e.verdict : `${e.verdict} (${(e.lift * 100).toFixed(0)}%)`)))))) : $("p", {class: "empty"}, "No experiments running.")));
+  }
+  if (!c) out.push(panel("s12", "Competitor watch", null, $("p", {class: "empty"}, "No sweep yet: the format analyst runs once a day.")));
+  else {
+    const sg = c.signals || {}, ours = sg.ours || {}, t = sg.titles || {}, ot = ours.titles || {};
+    const pct = x => (x === null || x === undefined) ? "–" : Math.round(x * 100) + "%";
+    out.push(panel("s7", "Competitor watch", `As of ${c.as_of}. The format analyst's daily sweep.`, $("p", {style: "margin:0 0 14px;max-width:75ch"}, c.summary || ""),
+      $("div", {class: "tw"}, $("table", {class: "t"}, $("thead", {}, $("tr", {}, $("th", {}, ""), $("th", {}, "Winning Shorts"), $("th", {}, "Ours"))),
+        $("tbody", {},
+          $("tr", {}, $("td", {}, "Median length (s)"), $("td", {}, fmt(sg.median_seconds)), $("td", {}, fmt(ours.median_seconds))),
+          $("tr", {}, $("td", {}, "Titles with an emoji"), $("td", {}, pct(t.emoji)), $("td", {}, pct(ot.emoji))),
+          $("tr", {}, $("td", {}, "Titles ending in ?"), $("td", {}, pct(t.question_mark)), $("td", {}, pct(ot.question_mark))),
+          $("tr", {}, $("td", {}, "Shorts a day"), $("td", {}, Object.entries(sg.shorts_per_day || {}).map(([k, v]) => `${k} ${v}`).join(", ")), $("td", {}, fmt(ours.shorts_per_day))))))));
+    out.push(panel("s5", "Top outliers", "Shorts far above their own channel's median.",
+      (c.best || []).length ? $("ol", {style: "margin:0;padding-left:20px"}, c.best.map(v => $("li", {style: "margin:0 0 10px"}, ext(v.source, v.title),
+        $("span", {class: "sub", style: "display:block"}, `${v.channel} · ${fmt(v.views)} views · ${v.outlier ? v.outlier + "×" : "–"} median · ${fmt(v.seconds)} s`)))) : $("p", {class: "empty"}, "None today.")));
+    if ((c.lessons || []).length) out.push(panel("s12", "Lessons", "What the channel learned from competitors, and where each lesson stands.",
+      $("div", {class: "tw"}, $("table", {class: "t"}, $("thead", {}, $("tr", {}, ["Lesson", "Area", "State", "Why"].map(h => $("th", {}, h)))),
+        $("tbody", {}, c.lessons.map(l => $("tr", {}, $("td", {}, l.lesson), $("td", {}, l.area),
+          $("td", {}, $("span", {class: "pill" + (l.state === "applied" || l.state === "ready" ? " ok" : l.state === "blocked" ? " bad" : "")}, l.state)), $("td", {class: "wrap"}, l.why))))))));
+  }
+  const g = b.goal;
+  if ((g.key_results || []).length) out.push(panel("s12", "Key results", g.statement,
+    $("div", {class: "tw"}, $("table", {class: "t"}, $("tbody", {}, g.key_results.map(k => $("tr", {}, $("td", {style: "width:60px"}, $("b", {}, k.id)), $("td", {}, k.name), $("td", {class: "num"}, k.due || ""))))))));
+  return [$("div", {class: "grid"}, out)];
+}
+
+// ---------- Team ----------
+const ABBR = {"trend-scout": "TS", "hook-scorer": "HS", "scriptwriter": "SW", "fact-checker": "FC", "voice": "VO", "visuals": "VI",
+              "editor": "ED", "packager": "PK", "qa-policy": "QA", "publisher-analyst": "PB", "owner": "YOU", "chief-of-staff": "CS"};
+const initials = t => t.split(/[\s-]+/).filter(w => !["and", "the"].includes(w.toLowerCase())).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+const STATUS = {working: "working now", blocked: "blocked", queued: "has work waiting", idle: "idle", owner: "your approval", paused: "heartbeat off"};
+function applyLive(b) {
+  if (!LIVE || !LIVE.ok) return;
+  const t = LIVE.tickets || {};
+  for (const a of b.agents || []) {
+    const x = t[a.id] || {};
+    a.open = x.open || 0; a.done_7d = x.done_7d || 0; a.now = x.now || "";
+    a.status = x.blocked ? "blocked" : x.claimed ? "working" : a.enabled === false ? "paused" : (x.open || a.tray) ? "queued" : "idle";
+  }
+  b.tickets_live = true;
+}
+function agentGraph(b) {
+  const m = b.map || {chain: [], side: []};
+  const order = [...m.chain, ...m.side];   // built from roles.json and channelkit/system_map.py
+  const by = Object.fromEntries((b.agents || []).map(a => [a.id, a]));
+  by.owner = {id: "owner", title: b.owner || "You", status: b.owner_tray ? "owner" : "idle", tray: b.owner_tray, open: 0, done_7d: 0, now: "", cron: "long videos only"};
+  const nodes = order.filter(id => by[id]).map(id => by[id]);
+  // The chain in two rows (a loop); roles beside the line (e.g. the chief of staff) in a third row.
+  const line = nodes.filter(n => m.chain.includes(n.id)), aside = nodes.filter(n => !m.chain.includes(n.id));
+  const W = 1100, top = 70, bot = 245, cols = Math.max(2, Math.ceil(line.length / 2)), gap = (W - 140) / (cols - 1);
+  const H = aside.length ? 520 : 405;
+  const pos = {};
+  line.forEach((n, i) => { pos[n.id] = i < cols ? [70 + i * gap, top] : [70 + (cols - 1 - (i - cols)) * gap - gap / 2, bot]; });
+  aside.forEach((n, i) => { pos[n.id] = [W - 70 - i * gap, 440]; });
+  const svg = S("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "How the agents pass each video along"});
+  const edges = [];
+  const chain = nodes.filter(n => m.chain.includes(n.id));
+  for (let i = 0; i < chain.length - 1; i++) edges.push([chain[i].id, chain[i + 1].id, ""]);
+  if (m.shorts_skip_owner && pos.owner && pos["qa-policy"] && pos["publisher-analyst"]) edges.push(["qa-policy", "publisher-analyst", "skip"]);
+  if (pos["publisher-analyst"] && pos["trend-scout"]) edges.push(["publisher-analyst", "trend-scout", "fb"]);
+  const R = 30;
+  for (const [a, c, kind] of edges) {
+    const [x1, y1] = pos[a], [x2, y2] = pos[c];
+    let d;
+    if (kind === "skip") d = `M${x1} ${y1 + R + 40} C ${x1} ${y1 + 125}, ${x2} ${y1 + 125}, ${x2} ${y2 + R + 40}`;
+    else if (kind === "fb") d = `M${x1 - R} ${y1} C ${x1 - 120} ${y1}, ${x2 - 70} ${(y1 + y2) / 2}, ${x2 - R} ${y2}`;
+    else if (y1 !== y2) d = `M${x1 + R} ${y1} C ${x1 + 110} ${y1}, ${x2 + 110} ${y2}, ${x2 + R} ${y2}`;
+    else { const s = x2 > x1 ? 1 : -1; d = `M${x1 + s * R} ${y1} L ${x2 - s * R} ${y2}`; }
+    const flow = kind !== "fb" && (by[c].tray > 0 || by[a].status === "working");
+    svg.append(S("path", {d, class: "edge" + (flow ? " flow" : "") + (kind === "fb" ? " fb" : "")}));
+    if (flow && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      svg.append(S("circle", {r: 4, fill: "var(--signal)"}, S("animateMotion", {dur: "2.4s", repeatCount: "indefinite", path: d})));
+    if (kind === "skip") svg.append(S("text", {x: (x1 + x2) / 2, y: y1 + 142, class: "s"}, "Shorts skip your approval"));
+    if (kind === "fb") svg.append(S("text", {x: 8, y: (y1 + y2) / 2 + 4, class: "s", style: "text-anchor:start"}, "results → ideas"));
+  }
+  for (const n of nodes) {
+    const [x, y] = pos[n.id];
+    const g = S("g", {class: "node " + n.status, tabindex: "0"});
+    const tip = [n.title, STATUS[n.status] || n.status, n.now ? "on: " + n.now : "", n.tray ? `${n.tray} video(s) waiting for it` : "",
+                 n.open ? `${n.open} open ticket(s)` : "", n.done_7d ? `${n.done_7d} done in 7 days` : "", "runs: " + cron(n.cron), n.model ? "model: " + n.model : ""].filter(Boolean).join("\n");
+    g.append(S("title", {}, tip));
+    if (n.status === "working") g.append(S("circle", {class: "ring", cx: x, cy: y, r: R}));
+    g.append(S("circle", {class: "body", cx: x, cy: y, r: R}));
+    g.append(S("text", {x, y: y + 5}, ABBR[n.id] || initials(n.title)));
+    g.append(S("text", {x, y: y + R + 18, class: "t"}, n.title.length > 22 ? n.title.slice(0, 21) + "…" : n.title));
+    g.append(S("text", {x, y: y + R + 33, class: "s"}, STATUS[n.status] || n.status));
+    if (n.tray) g.append(S("g", {class: "badge"}, S("circle", {cx: x + R - 4, cy: y - R + 4, r: 10}), S("text", {x: x + R - 4, y: y - R + 8}, n.tray)));
+    svg.append(g);
+  }
+  const working = nodes.filter(n => n.status === "working"), blocked = nodes.filter(n => n.status === "blocked");
+  const scheduled = (b.roles || []).filter(r => r.cron && r.cron !== "when a ticket is ready");
+  const now = working.length || blocked.length
+    ? $("ul", {style: "margin:12px 0 0;padding-left:20px"}, [...working.map(n => $("li", {}, $("b", {}, n.title), " is working on ", n.now || "a ticket")),
+                   ...blocked.map(n => $("li", {}, $("b", {}, n.title), " is blocked and needs help"))])
+    : $("p", {class: "empty", style: "margin-top:12px"}, "No agent is working right now. " + (scheduled.length
+        ? "On a schedule: " + scheduled.map(n => `${n.title} (${cron(n.cron)})`).join("; ") + ". The others start when a ticket is ready."
+        : "Agents start when a ticket is ready."));
+  return panel("s12", "How a video moves", "Each agent hands the video to the next. Hover a circle for its tickets and schedule.",
+    $("div", {class: "graph"}, svg),
+    $("div", {class: "legend"}, $("span", {}, $("i", {style: "border-color:var(--ok)"}), "working"),
+      $("span", {}, $("i", {style: "border-color:var(--warn)"}), "has work waiting"), $("span", {}, $("i", {style: "border-color:var(--bad)"}), "blocked"),
+      $("span", {}, $("i", {}), "idle"), $("span", {}, $("i", {style: "background:var(--signal);border-color:var(--signal)"}), "videos waiting (badge)"),
+      $("span", {}, LIVE && LIVE.ok ? `live: tickets as of ${LIVE.at}` : b.tickets_live ? `tickets as of ${DATA.built}` : "tickets not loaded: video stages only")),
+    now);
+}
+function team(b) {
+  const bu = b.budget || {};
+  return [$("div", {class: "grid"}, agentGraph(b),
+    panel("s8", `Agents (${b.roles.length})`, `${fmt(b.role_budget_total)} USD a month in budgets. Schedules from founder/heartbeats.json.`,
+      $("div", {class: "tw"}, $("table", {class: "t"}, $("thead", {}, $("tr", {}, $("th", {}, "Role"), $("th", {}, "Runs"), $("th", {}, "Tier"), $("th", {class: "num"}, "USD / month"))),
+        $("tbody", {}, b.roles.map(r => $("tr", {title: r.mission}, $("td", {}, $("b", {style: "font-weight:600"}, r.title), $("span", {class: "sub", style: "display:block"}, r.mission)),
+          $("td", {style: "min-width:150px"}, cron(r.cron)), $("td", {}, r.tier), $("td", {class: "num"}, fmt(r.budget)))))))),
+    panel("s4", "Budget", `Mode: ${bu.mode || "–"}`,
+      meter("Higgsfield credits this month", bu.credits_month, bu.credits_cap),
+      $("dl", {class: "kv", style: "margin-top:18px"}, $("dt", {}, "Per long video"), $("dd", {}, `${fmt(bu.per_long)} credits, ${fmt(bu.clips_long)} AI clip(s)`),
+        $("dt", {}, "Per Short"), $("dd", {}, `${fmt(bu.per_short)} credits`),
+        $("dt", {}, "Claude (all roles)"), $("dd", {}, `${fmt(bu.claude_cap)} USD a month cap`))))];
+}
+
+// ---------- System ----------
+function pipelineSteps(b) {
+  const m = b.map || {steps: []};
+  const roles = Object.fromEntries((b.roles || []).map(r => [r.id, r.title]));
+  const soon = x => x.built ? null : $("span", {class: "tag soon", title: "its code isn't on main yet"}, "coming");
+  const cards = m.steps.map(st => {
+    const waiting = (b.videos || []).filter(v => (st.takes || []).includes(v.stage)).length;
+    const by = st.role === "owner" ? (b.owner || "You") : (roles[st.role] || st.role);
+    const gate = st.gate ? ` · ${st.gate.applies_to} videos: ${mode(st.gate.mode)}` : "";
+    const lanes = st.lanes.map(l => $("li", {}, l.title, soon(l), wfTag(l.workflow),
+      l.check ? $("div", {class: "loop"}, "↳ ", l.check.title, soon(l.check), l.check.loop ? ": " + l.check.loop : "") : null));
+    const plats = st.platforms.map(p => $("li", {}, $("b", {}, p.title), soon(p), st.id === "publish" ? wfTag(p.workflow) : null,
+      st.id === "publish" && p.how ? $("div", {class: "loop"}, p.how) : null));
+    return $("div", {class: "step" + (st.built ? "" : " coming") + (waiting ? " hot" : "")},
+      waiting ? $("span", {class: "count", title: "videos waiting for this step"}, waiting) : null,
+      $("h4", {}, st.title, soon(st)), $("div", {class: "by"}, by + gate),
+      st.out ? $("div", {class: "empty", style: "font-size:12.5px"}, st.out) : null,
+      (lanes.length || plats.length) ? $("ul", {}, lanes, plats) : null);
+  });
+  return panel("s12", "How a video is made", "Every step, who does it and the workflow that runs it. Dashed steps are not merged yet.",
+    $("div", {class: "steps"}, cards),
+    $("div", {class: "legend"}, $("span", {}, $("i", {style: "background:var(--ok);border-color:var(--ok)"}), "last run passed"),
+      $("span", {}, $("i", {style: "background:var(--warn);border-color:var(--warn)"}), "running"),
+      $("span", {}, $("i", {style: "background:var(--bad);border-color:var(--bad)"}), "last run failed"),
+      $("span", {}, LIVE && LIVE.ok && LIVE.runs ? `runs live as of ${LIVE.at}` : DATA.runs ? `runs as of ${DATA.built}` : "run status not loaded")));
+}
+function workflowsTable() {
+  const runs = RUNS();
+  const rows = (DATA.workflows || []).map(w => {
+    const r = runs[w.file];
+    const trig = [...w.crons.map(cron), ...w.triggers.filter(t => t !== "schedule").map(t => label(t))].join(" · ");
+    return $("tr", {}, $("td", {style: "white-space:nowrap"}, runDot(w.file), ext((DATA.repo || "") + "/actions/workflows/" + w.file, w.name)),
+      $("td", {class: "wrap"}, trig), $("td", {}, $("span", {class: "tag" + (w.runner === "self-hosted" ? " self" : ""), style: "margin:0"}, RUNNER[w.runner] || w.runner),
+        r && r.runner ? $("div", {class: "sub", style: "font-size:12px"}, "last on " + who(r.runner)) : null),
+      $("td", {style: "white-space:nowrap"}, r ? ext(r.url, (r.status === "completed" ? r.conclusion : r.status) + " · " + ago(r.at)) : "–"));
+  });
+  const sec = panel("s12", `Workflows (${rows.length})`, failedRuns() ? `${failedRuns()} failed on its last run.` : "Every workflow and its last run.",
+    $("div", {class: "tw"}, $("table", {class: "t"}, $("thead", {}, $("tr", {}, ["Workflow", "Runs on", "Runner", "Last run"].map(h => $("th", {}, h)))), $("tbody", {}, rows))));
+  if ((DATA.drift || []).length) sec.insertBefore($("div", {class: "kill on"}, $("i", {class: "dot"}),
+    $("div", {}, $("b", {}, "Not on the map yet: "), DATA.drift.join(", "),
+      $("div", {class: "empty"}, "Add them to channelkit/system_map.py so the graph and pipeline show them."))), sec.children[1]);
+  return sec;
+}
+function activity() {
+  if (!LIVE || !LIVE.ok) return panel("s5", "Pull requests", null, $("p", {class: "empty"}, LIVE ? "Live updates are off: " + LIVE.why : "Connecting to GitHub…"));
+  const item = p => $("li", {}, ext(p.url, `#${p.number} ${p.title}`),
+    p.draft ? $("span", {class: "pill warn", style: "margin-left:6px"}, "draft") : null, $("span", {class: "ago"}, ago(p.merged || p.updated)));
+  return panel("s5", "Pull requests", `Live as of ${LIVE.at}.`,
+    $("h3", {style: "margin-top:0"}, `Open (${LIVE.open_prs.length})`),
+    LIVE.open_prs.length ? $("ul", {class: "feed"}, LIVE.open_prs.map(item)) : $("p", {class: "empty"}, "Nothing open."),
+    $("h3", {}, "Merged lately"), LIVE.merged.length ? $("ul", {class: "feed"}, LIVE.merged.map(item)) : $("p", {class: "empty"}, "Nothing yet."));
+}
+function system(b) {
+  const p = b.publishing;
+  const kill = $("div", {class: "kill" + (p.kill_switch ? " on" : "")}, $("i", {class: "dot"}),
+    $("div", {}, $("b", {}, p.kill_switch ? "Kill switch is ON: nothing publishes" : "Kill switch is off"),
+      $("div", {class: "empty"}, "Stop this brand: ", $("code", {}, `python -m channelkit --brand ${b.slug} kill-switch on`),
+        " · every brand: ", $("code", {}, "kill-switch on --all"))));
+  return [$("div", {class: "grid"},
+    panel("s7", "Publishing and safety", null, kill,
+      $("dl", {class: "kv"}, $("dt", {}, "Shorts"), $("dd", {}, mode(p.shorts)), $("dt", {}, "Long-form"), $("dd", {}, mode(p.long)),
+        $("dt", {}, "Platforms"), $("dd", {}, (b.channels || []).filter(c => c.planned).map(c => `${c.name} (${c.status})`).join(", ")),
+        $("dt", {}, "Cadence stage"), $("dd", {}, `${b.cadence.stage}: ${fmt(b.cadence.plan.long_per_week)} long and ${fmt(b.cadence.plan.shorts_per_week)} Shorts a week`),
+        $("dt", {}, "Hard caps"), $("dd", {}, `${fmt(b.cadence.caps.long_per_day)} long and ${fmt(b.cadence.caps.shorts_per_day)} Shorts a day, no repeat subtopic within ${fmt(b.cadence.caps.same_subtopic_days)} days`),
+        $("dt", {}, "Slots (UTC)"), $("dd", {}, p.slots_utc ? `long ${p.slots_utc.long}; Shorts ${(p.slots_utc.shorts || []).join(", ")}` : "–"))),
+    activity(), pipelineSteps(b), workflowsTable())];
+}
+
+// ---------- Shell ----------
+const VIEWS = [
+  {id: "overview", title: "Overview", icon: "overview", sub: b => `${b.niche} · ${b.audience}`, render: overview,
+   count: b => b.publishing.kill_switch ? ["!", "bad"] : b.awaiting.length ? [b.awaiting.length, ""] : null},
+  {id: "content", title: "Content", icon: "content", sub: () => "The production queue and every video, by stage.", render: content,
+   count: b => { const n = (b.queue || {held: []}).held.length; return n ? [n, ""] : null; }},
+  {id: "growth", title: "Growth", icon: "growth", sub: () => "The daily report, experiments and what competitors teach.", render: growth, count: () => null},
+  {id: "team", title: "Team", icon: "team", sub: () => "The agents, how they pass work along, and the budget.", render: team,
+   count: b => { const n = (b.agents || []).filter(a => a.status === "blocked").length; return n ? [n, "bad"] : null; }},
+  {id: "system", title: "System", icon: "system", sub: () => "Publishing safety, pull requests, the pipeline and every workflow.", render: system,
+   count: () => failedRuns() ? [failedRuns(), "bad"] : null},
+];
+const want = new URLSearchParams(location.search).get("brand");
+let current = (DATA.brands || []).find(b => b.slug === want) || (DATA.brands || [])[0];
+const viewId = () => { const h = location.hash.slice(1); return VIEWS.some(v => v.id === h) ? h : "overview"; };
+
+function render(focus) {
+  const main = document.getElementById("main");
+  if (!current) { main.replaceChildren($("p", {class: "empty"}, "No brands yet: python -m channelkit new-brand <slug> --name ...")); return; }
+  const b = current;
+  applyLive(b);
+  const root = document.documentElement.style;
+  if (b.palette.accent) root.setProperty("--signal", b.palette.accent);
+  if (b.palette.highlight) root.setProperty("--cyan", b.palette.highlight);
+  document.getElementById("brandname").textContent = b.name;
+  const v = VIEWS.find(x => x.id === viewId());
+  document.title = `${v.title} · ${b.name}`;
+  const nav = document.getElementById("nav");
+  nav.replaceChildren(...VIEWS.map(x => { const c = x.count(b);
+    return $("a", {href: "#" + x.id, "aria-current": x.id === v.id ? "page" : null}, icon(x.icon), x.title, c ? $("span", {class: "count " + c[1]}, c[0]) : null); }));
+  const head = $("div", {class: "viewhead"}, $("div", {}, $("h1", {}, v.id === "overview" ? b.name : v.title), $("p", {}, v.sub(b))),
+    v.id === "overview" ? $("div", {class: "chips"}, $("span", {class: "pill " + (b.publishing.kill_switch ? "bad" : "ok")}, $("i", {class: "dot"}), b.publishing.kill_switch ? "publishing stopped" : "publishing on"),
+      b.country ? $("span", {class: "pill"}, b.country) : null) : null);
+  const view = $("div", {class: "view"}, head, v.render(b),
+    $("footer", {}, DATA.commit ? `Built ${DATA.built} from commit ${DATA.commit}. ` : `Built ${DATA.built}. `,
+      "Every figure comes from the repo (brands/<slug>/config.yaml, videos/<slug>/, data/<slug>/) and is rebuilt on every merge; run status, tickets and pull requests refresh live every minute."));
+  main.replaceChildren(view);
+  if (focus) main.focus({preventScroll: true});
+}
+
+const pick = document.getElementById("brandpick");
+if ((DATA.brands || []).length > 1) {
+  document.getElementById("brandwrap").hidden = false;
+  DATA.brands.forEach(b => pick.append($("option", {value: b.slug, selected: b === current ? "" : null}, b.name)));
+  pick.addEventListener("change", () => { current = DATA.brands.find(b => b.slug === pick.value);
+    history.replaceState(null, "", "?brand=" + encodeURIComponent(current.slug) + location.hash); render(); });
+}
+addEventListener("hashchange", () => { STAGE = ""; QUERY = ""; render(true); scrollTo(0, 0); });
+
+async function poll() {
+  const pill = document.getElementById("live");
+  try {
+    const r = await fetch("api/live", {cache: "no-store"});
+    LIVE = r.ok ? await r.json() : {ok: false, why: `the live function answered ${r.status}`};
+  } catch (e) { LIVE = {ok: false, why: "the live function can't be reached"}; }
+  pill.className = "live " + (LIVE.ok ? "on" : "off");
+  pill.lastChild.textContent = LIVE.ok ? `live · ${String(LIVE.at).slice(11)}` : "live off";
+  pill.title = LIVE.ok ? "Refreshes from GitHub every minute" : LIVE.why;
+  // Don't redraw under someone typing in the search box.
+  if (document.activeElement && document.activeElement.classList.contains("search")) return;
+  render();
+}
+if (location.protocol.startsWith("http")) { poll(); setInterval(poll, 60000); }
+else { const pill = document.getElementById("live"); pill.className = "live off"; pill.lastChild.textContent = "live off (opened as a file)"; }
+render();
+</script>
+</body>
+</html>

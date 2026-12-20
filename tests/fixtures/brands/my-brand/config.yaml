@@ -1,0 +1,146 @@
+# Test fixture: a full brand config the engine's tests run against (copied from the first brand, names removed).
+# My Brand: everything brand-specific the engine (channelkit) reads. Owner-edited, through a pull request.
+channel:
+  name: My Brand
+  slug: my-brand
+  handle: "@mybrand"
+  youtube_channel_id: UC_EXAMPLE_CHANNEL_ID
+  socials: {tiktok: "@my.brand", instagram: "@my.brand", facebook: "https://www.facebook.com/example"}
+  owner: the owner              # approves long-form videos (a name for messages, not a login)
+  niche: tech and science
+  mascot: The mascot                   # brand.md and mascot/ describe it
+  country: GB                   # where the channel is registered; the audience is international
+  language: en
+  audience: "16-24, international English-speaking; high-ad-rate markets first (US, UK, Canada, Australia)"
+  made_for_kids: false          # enforced: the publisher refuses anything else
+
+goal:
+  statement: "YouTube Partner Program ad-revenue tier by 2027-06-30"
+  due: 2027-06-30
+  targets: {subscribers: 1000, watch_hours: 8000}
+  key_results:
+    - {id: KR1, name: "Fan-funding tier : 500 subs, 3 uploads/90d, 3,000 long-form hours/12m", due: 2027-03-31}
+    - {id: KR2, name: "Subscribers", target: 1000, due: 2027-06-30}
+    - {id: KR3, name: "Long-form watch hours, last 365 days", target: 8000, due: 2027-06-30}
+    - {id: KR4, name: "Policy warnings or demonetized videos", target: 0}
+
+# Publishing mode chosen by the founder on 2026-12-10.
+publishing:
+  shorts: auto_after_qa          # Shorts go live once QA passes
+  long: auto_after_qa            # founder 2026-12-17 (B-05): the weekly long video publishes once QA passes, a copy is emailed
+  # kill switch: data/<brand>/KILL_SWITCH (this brand) or data/KILL_SWITCH (every brand)
+  default_privacy: private       # uploads start private, then publishAt schedules them
+  timezone: Europe/London
+  long_weekday: fri              # one long video a week, Friday 15:00 UTC (3 PM London in winter, 4 PM in summer)
+  slots_utc: {long: "15:00", shorts: ["13:00", "18:00", "23:00"]}   # long slot; shorts list only for brands without short_slots_local
+  # the founder 2026-12-17: one Short at a time. Each Short takes the earliest London slot below that is min_gap_hours from
+  # every other scheduled or recent video (channel and repo) and from the Friday long slot.
+  # the founder 2026-12-18: two Shorts a day, at 1 PM and 7 PM London (UK lunch / US East morning, UK evening / US East afternoon).
+  # the founder 2026-12-19 (experiment slot-uk-afterschool, replaces the 11 PM test): YouTube data showed many UK and
+  # 13 to 17 viewers, often on tablets and TVs. Weekdays 4:30 PM London (after school; 11:30 AM US East) and 7 PM;
+  # weekends 10:30 AM (late morning, family screens) and 7 PM. Compare with the 1 PM Shorts on 2026-12-26.
+  short_slots_local: ["16:30", "19:00"]
+  short_slots_weekend_local: ["10:30", "19:00"]
+  min_gap_hours: 2.5            # 2.5 (2026-12-19) so 4:30 PM and 7 PM both fit; on Fridays 4:30 PM is too close to the
+                                # 15:00 UTC long video, so Friday has the long video and the 7 PM Short
+  platforms: [youtube, tiktok, instagram, facebook]   # every Short goes to all (B-03); TikTok, Instagram and Facebook post once connected
+  # Facebook (the founder 2026-12-17): the Instagram cut and caption, as a Reel on the Page, public at the YouTube slot.
+  # Instagram (the founder 2026-12-18): the same cut and caption as a Reel at the YouTube slot (instagram.yml). The backfill
+  # of older Shorts skips Reels already on the account and the ids below (posted by hand); scheduled backfill runs
+  # post only once instagram_backfill is true, after a dry run has shown which Shorts it would send.
+  instagram_backfill: false
+  # Instagram and Facebook captions (the founder 2026-12-18): the question, credits, then 3 to 5 hashtags, topped up from here.
+  social_hashtags: ["#science", "#weirdfacts", "#mybrand"]
+  instagram_skip: []
+  # Stories (the founder 2026-12-18): after each Reel, its first 15 s as a Story on Instagram and the Facebook Page, with
+  # "NEW VIDEO" and the AI label burned in (instagram.yml, channelkit/stories.py). Not TikTok: its API has no Stories.
+  stories: true
+
+# Comment replies (channelkit/comments.py, .github/workflows/comments.yml). The founder 2026-12-17: an agent answers YouTube
+# comments. Likes and hearts are by hand: the API has none, so each run lists the comments to heart (to-heart.md).
+comments:
+  enabled: true
+  max_replies_per_run: 15        # 4 runs a day
+  daily_quota: 2000              # of YouTube's 10,000 units; a reply costs 50, so at most about 38 replies a day
+  max_age_days: 14               # older comments are left alone
+  hold_spam: true                # links, sub4sub, crypto, phone numbers: held for review in YouTube Studio (reversible)
+  max_chars: 220
+  platforms: [youtube, facebook, instagram]   # Meta needs the Page token's comment permissions (channelkit/meta_comments.py)
+
+# Cadence ramp. The analyst moves the stage; caps are hard limits no agent can raise.
+cadence:
+  stage: start
+  stages:
+    start: {long_per_week: 1, shorts_per_week: 14}   # founder 2026-12-18: 2 Shorts a day, one per slot (was 3, B-03), on YouTube, TikTok, Instagram and Facebook
+    push:  {long_per_week: 5, shorts_per_week: 14}
+    max:   {long_per_week: 7, shorts_per_week: 14}
+  promote_if:
+    long_avg_view_pct_min: 35
+    shorts_viewed_vs_swiped_min: 60
+    policy_warnings_max: 0
+    founder_reject_rate_max: 0.2
+  hard_caps:
+    long_per_day: 1
+    shorts_per_day: 2            # founder 2026-12-18 (was 3)
+    same_subtopic_days: 7
+    max_similarity: 0.55         # idea/script similarity to any published video (0-1)
+
+policy:
+  banned_advice_topics: [medical, health advice, legal advice, financial advice, investing, crypto tips, political persuasion]
+  forbid_realistic_real_people: true
+  disclosure: always_when_ai   # founder 2026-12-11: AI visuals or AI voice => YouTube containsSyntheticMedia, TikTok is_aigc, Instagram is_ai_generated ("AI info"); QA fails without them
+
+production:
+  long_minutes: [8, 12]
+  short_seconds: [30, 45]   # founder 2026-12-15: about 35 s (retention)
+  words_per_minute: 165   # founder 2026-12-14: faster Shorts (voice v5 speaks 7% faster)
+  # Cheapest first: piper (free, offline) > google (1M chars/month free, GOOGLE_TTS_API_KEY) > higgsfield (credits) > elevenlabs
+  tts_provider: clone            # founder 2026-12-13: "use my clone voice for videos from now on"; Chatterbox on the Mac, free
+  tts_voice_id: brands/<brand>/voice/owner-reference.m4a   # the founder's own 40 s reading (was Google Chirp 3 HD Puck)
+  tts_accent: brands/<brand>/voice/accent-american.flac   # founder 2026-12-14: light American accent (voice v5, CC0 donor)
+  tts_fallback: none             # never swap the mascot's voice silently; if the key fails or the free tier runs out, stop and ask the founder
+  # Visuals, cheapest first. Paid AI clips only when nothing free shows the idea, and never past budget.higgsfield caps.
+  # Visuals, cheapest and most real first: free real photos (Pixabay/Pexels) for scenery and objects, an AI still
+  # only for the exact detail no photo shows (e.g. the breather hole), then diagrams; AI video clips never in lean mode.
+  visuals_order: [stock_photos, ai_still_for_detail, diagrams, mascot_stills, stock_footage, ai_clip]
+  # 3D scenes (founder 2026-12-11): Blender kits picked per beat from the story, rendered on a rented GPU.
+  render3d:
+    backend: runpod              # local = this machine's CPU (previews only; ~25 s a frame)
+    fps: 30
+    samples: 64
+    scale: 100
+    runpod: {gpu: "NVIDIA GeForce RTX 4090", fallback_gpus: ["NVIDIA L40S"], cloud: COMMUNITY, usd_per_hour: 1.09, monthly_usd_cap: 30, max_minutes_per_job: 60}
+  stock_sources: [pixabay, pexels]   # free; PIXABAY_API_KEY (instant), PEXELS_API_KEY (new keys paused Dec 2026)
+
+# Money. "lean" is the no-income setup: every cap here is a hard limit in code (channelkit/budget.py, QA and
+# the visuals agent refuse to go past it). Raise it only through a pull request once the channel earns.
+budget:
+  mode: lean                     # lean | growth
+  higgsfield:
+    plan: plus                   # about 49 USD a month for 1,000 credits; subscription credits don't roll over
+    monthly_credits_cap: 950     # leave a margin under the plan's 1,000
+    per_long_max: 80             # 1 AI clip (35) + a few AI stills + slack; the voice is free (Google)
+    per_short_max: 6             # AR Short: 1-3 AI stills (0.75 each); the voice is free (Google)
+    ai_clips_per_long_max: 1     # everything else is mascot stills with motion (zoom/pan) and text cards
+    ai_clips_per_short_max: 0
+    voice_model: text2speech_v2/minimax   # about half the price of seed_audio for the same text
+  claude:
+    plan: pro                    # autopilot uses the CLAUDE_CODE_OAUTH_TOKEN from the owner's subscription
+    company_monthly_usd_cap: 200 # API-equivalent cap across all roles (founder/heartbeats.json)
+    default_model: haiku         # routine roles; scriptwriter and fact checker use sonnet (roles.json tier)
+  hosting: {dashboard: "cloudflare or vercel, free tier", github_actions: "free minutes; renders run in agent sessions"}
+
+# Look and feel: render.py and the dashboard read these. Hex colours from brand.md.
+style:
+  palette: {bg: "#0B1B2B", panel: "#0F6B6B", highlight: "#3EE6E0", accent: "#FF7A1A", text: "#F4F1EA"}
+  font_file: null                # optional, a .ttf/.otf inside this brand folder
+  mascot_sheet: mascot/sig-sheet.png
+  image_prompt_prefix: "Flat 2D vector illustration, clean bold outlines, modern sticker style, limited palette of deep navy, teal, cyan, signal orange and off-white."
+  # Standard format (chosen by the founder, 10 Dec 2026): "ar" = the cartoon mascot over realistic shots, with tracked
+  # labels, kinetic text and word captions, rendered by renderers/mascot-ar (python -m channelkit ar <id>).
+  # "cards" = the older ffmpeg stills renderer (channelkit render), kept for long videos and fallbacks.
+  format: ar
+  mascot_puppet: mascot/puppet               # pose0-2.png + poses.json (screen box for the animated face)
+  realistic_prompt_prefix: "Photorealistic, shot on a phone, natural light, no people, no logos, no text."
+  realistic_per_short: [1, 2]                # AI stills per Short (0.75 credits each) only for details stock photos can't show
+  quality: {min_hook_score: 65, min_hook_score_film: 81, max_words_per_beat: 14, max_realistic_stills: 3}   # QA blocks Shorts below this bar (docs/quality-bar.md); 3D films need hookscore above 80 to be filmed (founder 2026-12-14: "make it more than 80")

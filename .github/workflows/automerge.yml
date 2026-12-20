@@ -1,0 +1,73 @@
+# Merge the agents' video pull requests once their checks pass (founder's standing rule, 2026-12-15: "Merge pull
+# requests without asking the founder for approval, once their checks pass"). Scripts and fact checks sat unmerged for
+# hours and the Mac ran out of films. Only content PRs are merged here: videos/, the learning loop's
+# data/<brand>/experiments|insights|slots files (the founder 2026-12-19: the analytics agent moves posting times itself), the format analyst's data/<brand>/format-lessons.json and
+# data/<brand>/competitors/ sweeps, and the rule files the analysts tune (docs/explainer-3d-brief.md,
+# docs/quality-bar.md, brands/<brand>/voice.md; founder 2026-12-16: apply improvements automatically).
+# Anything else (code, workflows, config, founder/ files) still waits for a person; founder-gates must pass.
+name: automerge
+on:
+  workflow_run:
+    workflows: [governance, founder-gates]
+    types: [completed]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read      # check-runs: without it the API answers 403 and nothing merges
+concurrency: {group: automerge, cancel-in-progress: false}
+jobs:
+  merge:
+    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
+    runs-on: ${{ vars.S2S_AGENT_RUNNER || 'ubuntu-latest' }}   # founder 2026-12-18: our own runner, no Actions minutes
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Undo the sparse checkout automerge left in this runner's shared folder (19 Dec)
+        run: |
+          # automerge checked out two files only (sparse) in the folder every job on this runner shares, and later
+          # checkouts kept it: autopilot.py, check_governance.py and video.json files went missing. Idempotent.
+          d="$GITHUB_WORKSPACE"; [ -d "$d/.git" ] || exit 0
+          git -C "$d" sparse-checkout disable 2>/dev/null || true
+          git -C "$d" config --unset-all core.sparseCheckout 2>/dev/null || true
+          git -C "$d" config --unset-all core.sparseCheckoutCone 2>/dev/null || true
+          rm -f "$d/.git/info/sparse-checkout"
+      - uses: actions/checkout@v4
+      - name: Start today's analytics if it is due (GitHub runs its cron hours late)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if python3 tools/analytics_due.py; then
+            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/analytics.yml/runs?per_page=5" --jq '[.workflow_runs[]|select(.status!="completed")]|length' || echo 1)
+            [ "$busy" = 0 ] && gh workflow run analytics.yml -R "$GITHUB_REPOSITORY" -f force=false || echo "analytics already running"
+          fi
+      - name: Merge the video PRs whose checks passed
+        run: |
+          merged=0
+          for n in $(gh api "repos/$REPO/pulls?state=open&per_page=50" --jq '.[]|select(.draft|not)|.number'); do
+            pr=$(gh api "repos/$REPO/pulls/$n")
+            sha=$(jq -r .head.sha <<<"$pr")
+            [ "$(jq -r .head.repo.full_name <<<"$pr")" = "$REPO" ] || continue          # no forks
+            other=$(gh api "repos/$REPO/pulls/$n/files?per_page=100" --jq '[.[]|select(.filename|test("^(videos/|data/[a-z0-9-]+/(experiments|insights|format-lessons|slots)\\.|data/[a-z0-9-]+/competitors/|docs/(explainer-3d-brief|quality-bar)\\.md$|brands/[a-z0-9-]+/voice\\.md$)")|not)]|length') || continue
+            [ "$other" = 0 ] || continue                                                 # only video content
+            checks=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '[.check_runs[]|select(.name=="governance" or .name=="founder-gates")]') || { echo "::warning::#$n: cannot read checks"; continue; }
+            [ "$(jq 'length' <<<"$checks")" -ge 2 ] || continue
+            [ "$(jq '[.[]|select(.conclusion!="success")]|length' <<<"$checks")" = 0 ] || continue
+            if gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=squash -f sha="$sha" >/dev/null 2>&1; then
+              echo "merged #$n"; merged=$((merged+1))
+            else
+              echo "::warning::#$n not merged (conflict or out of date)"
+            fi
+          done
+          echo "merged=$merged" >> "$GITHUB_ENV"
+      - name: Wake the Mac and the agents
+        if: env.merged != '0'
+        run: |
+          # A merge by this token fires no push event, so start them by hand.
+          gh workflow run explainer3d.yml -R "$REPO" || true
+          gh workflow run agents.yml -R "$REPO" || true

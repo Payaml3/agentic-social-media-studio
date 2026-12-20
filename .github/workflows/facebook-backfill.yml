@@ -1,0 +1,66 @@
+# Backfill (the founder 2026-12-18): every Short already on YouTube goes to the Facebook Page as a Reel, one per run, so
+# the Page fills over a few days instead of all at once. Runs at 10:00, 16:00 and 22:00 UTC, in between the Shorts'
+# London slots (13:00 and 19:00), so old and new Shorts alternate (the founder 2026-12-18). The film comes from git history (the TikTok cut, else the YouTube cut), with the
+# Instagram caption and the AI label (channelkit facebook-backfill). facebook.json marks each one done, so a video
+# never goes twice. Does nothing until FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN are set, or once the backlog is empty.
+name: facebook-backfill
+on:
+  schedule:
+    - cron: "0 10,16,22 * * *"
+  workflow_dispatch:
+    inputs:
+      max: {description: "how many Shorts to post in this run", required: true, default: "1"}
+      live: {description: "really post (unticked = dry run)", type: boolean, default: true}
+permissions:
+  contents: write
+concurrency: {group: publish, cancel-in-progress: false}
+jobs:
+  backfill:
+    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
+    runs-on: ${{ vars.S2S_AGENT_RUNNER || 'ubuntu-latest' }}   # founder 2026-12-18: our own runner, no Actions minutes
+    timeout-minutes: 30
+    env:
+      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+      FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+      IN_MAX: ${{ inputs.max || '1' }}
+    steps:
+      - name: Facebook connected?
+        id: on
+        run: |
+          if [ -n "$FB_PAGE_ID" ] && [ -n "$FB_PAGE_ACCESS_TOKEN" ]; then echo "go=true" >> "$GITHUB_OUTPUT"
+          else echo "Facebook is not connected; nothing to do"; echo "go=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.on.outputs.go == 'true'
+        # Full history without the old films' bytes; git fetches only the one film it restores.
+        with: {ref: main, fetch-depth: 0, filter: "blob:none"}
+      - uses: actions/setup-python@v5
+        if: steps.on.outputs.go == 'true'
+        with: {python-version: "3.12"}
+      - if: steps.on.outputs.go == 'true'
+        run: pip install --quiet pyyaml pillow numpy requests
+      - name: New Shorts at their YouTube slot
+        if: steps.on.outputs.go == 'true'
+        continue-on-error: true
+        run: python -m channelkit facebook-backfill --fresh ${{ (github.event_name == 'schedule' || inputs.live) && '--live' || '' }}
+      - name: Post the next Short
+        if: steps.on.outputs.go == 'true'
+        run: |
+          case "$IN_MAX" in ''|*[!0-9]*) echo "::error::max must be a number"; exit 1;; esac
+          live="${{ (github.event_name == 'schedule' || inputs.live) && '--live' || '' }}"
+          python -m channelkit facebook-backfill --max "$IN_MAX" $live | tee result.json
+          python -c "import json,sys; r=json.load(open('result.json')); bad=[x for x in r if not (x.get('uploaded') or x.get('already_uploaded') or x.get('skipped') or x.get('dry_run'))]; [print('::warning::', x['video'], x.get('reason')) for x in bad]; sys.exit(1 if bad and not any(x.get('uploaded') for x in r) else 0)"
+      - name: Record it
+        if: always() && steps.on.outputs.go == 'true'
+        run: |
+          for f in videos/*/*/facebook.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet && exit 0
+          # the bot's name for the commit and for `git pull --rebase` after a rejected push (a rebase without it fails,
+          # 18 December: an Instagram Reel went up but its record never reached main)
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Record the Facebook backfill"
+          for n in 1 2 3 4 5; do
+            git push && exit 0
+            sleep $((n * 5)); git pull -q --rebase origin main || { git rebase --abort; exit 1; }
+          done
+          echo "::error::could not record the Facebook post on main"; exit 1

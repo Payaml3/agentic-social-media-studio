@@ -1,0 +1,386 @@
+{
+  "about": "What the engine is. `python tools/engine.py upgrade` replaces exactly these paths in a brand repo with the latest copy from `upstream`, and never touches anything else (your brand folder, founder/, videos/, data/). `python tools/engine.py import --from <brand repo>` is for the engine's maintainers: it brings improvements made in a brand repo back here, without that brand's files.",
+  "upstream": "Payaml3/agentic-social-media-studio",
+  "engine": [
+    "channelkit/",
+    "renderers/",
+    "skills/",
+    "tests/",
+    "brands/_template/",
+    "tools/",
+    ".github/workflows/",
+    "docs/",
+    "pyproject.toml",
+    "engine.json"
+  ],
+  "protected": [
+    "brands/DEFAULT",
+    "brands/MAC",
+    "founder/",
+    "videos/",
+    "data/",
+    "HANDOFF.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    ".claude/"
+  ],
+  "import": {
+    "own": [
+      "engine.json",
+      "tools/engine.py",
+      "tools/tests/test_engine.py",
+      "docs/upgrade.md",
+      "docs/new-brand.md",
+      ".github/workflows/engine-upgrade.yml",
+      ".github/workflows/test.yml",
+      "pyproject.toml",
+      "tests/conftest.py",
+      "tests/fixtures/",
+      "founder/decisions.md",
+      "founder/status.md",
+      "founder/artifacts.md",
+      "founder/business-context.md",
+      "founder/brand.md",
+      "founder/project.json",
+      "founder/goals.json",
+      "founder/next.md",
+      "HANDOFF.md",
+      "README.md",
+      "INSTALL.md"
+    ],
+    "exclude": [
+      "docs/multi-brand-plan.md",
+      "docs/cloud-autopilot.md",
+      "tests/test_parity.py",
+      "founder/.solo-to-scale-version"
+    ],
+    "replace": [
+      [
+        "sig3d",
+        "mascot3d"
+      ],
+      [
+        "sig-ar",
+        "mascot-ar"
+      ],
+      [
+        "SigAR",
+        "MascotAR"
+      ],
+      [
+        "\\bsigar\\b",
+        "mascot_ar"
+      ],
+      [
+        "scenes_with_sig",
+        "scenes_with_mascot"
+      ],
+      [
+        "\\bsig\\.json",
+        "mascot.json"
+      ],
+      [
+        "\\bSIG_MAX",
+        "MASCOT_MAX"
+      ],
+      [
+        "\"sig\":",
+        "\"mascot\":",
+        [
+          "*.json",
+          "*.md",
+          "channelkit/*.py",
+          "renderers/*",
+          "tests/test_*.py"
+        ]
+      ],
+      [
+        "\\| `sig` \\|",
+        "| `mascot` |",
+        [
+          "*.md"
+        ]
+      ],
+      [
+        "\\bsc\\.sig\\b",
+        "sc.mascot"
+      ],
+      [
+        "\\bsig\\?:",
+        "mascot?:"
+      ],
+      [
+        "\\bsig=\"none\"",
+        "mascot=\"none\""
+      ],
+      [
+        "\\bsig\\b",
+        "mascot",
+        [
+          "channelkit/film.py",
+          "channelkit/longform.py",
+          "docs/explainer-3d-brief.md",
+          "docs/explainer-3d-long-brief.md",
+          "renderers/blender/mascot3d.py"
+        ]
+      ],
+      [
+        "DETENT_LIKE",
+        "CUSTOM_THEME"
+      ],
+      [
+        "An agent-run faceless YouTube channel: weird tech and science questions explained by Sig, a retro-TV robot, for 16 to 24 year olds[^\\n|\"]*",
+        "An agent-run faceless short-video channel (write the brand's one-line pitch here)"
+      ],
+      [
+        "Payaml3/glitch-broadcast",
+        "<owner>/<brand-repo>"
+      ],
+      [
+        "\"host\": \"glitch-broadcast-hq\\.vercel\\.app\"",
+        "\"host\": \"\""
+      ],
+      [
+        "\"vercel_project\": \"glitch-broadcast-hq\"",
+        "\"vercel_project\": \"\""
+      ],
+      [
+        "by\\[\"publish\\.yml\"\\]\\[\"runner\"\\] == \"self-hosted\"",
+        "by[\"publish.yml\"][\"runner\"] == \"depends\""
+      ],
+      [
+        "\"workflows\": \\{\"agents\\.yml\":",
+        "\"workflows\": {\"test.yml\": \"runs the tests and the brand-leak check\", \"engine-upgrade.yml\": \"opens the weekly engine upgrade pull request\", \"agents.yml\":"
+      ],
+      [
+        "(?m)^import math\\nimport secrets\\nimport time\\nimport urllib\\.parse\\n",
+        "import math\nimport os\nimport secrets\nimport time\nimport urllib.parse\n"
+      ],
+      [
+        "\\$\\{\\{ inputs\\.brand \\}\\}",
+        "${{ inputs.brand || vars.BRAND }}"
+      ],
+      [
+        "(?m)^    runs-on: \\[self-hosted, macOS, ARM64\\]",
+        "    if: ${{ vars.FILM_MACHINE == 'mac' }}   # only a repo with its own Mac render box (docs/new-brand.md, Filming)\n    runs-on: [self-hosted, macOS, ARM64]"
+      ],
+      [
+        "(?m)^    runs-on: \\[self-hosted, publish\\]",
+        "    runs-on: ${{ vars.PUBLISH_RUNNER || 'ubuntu-latest' }}"
+      ],
+      [
+        "vars\\.S2S_AGENT_RUNNER \\|\\| 'publish' \\}\\}",
+        "vars.S2S_AGENT_RUNNER || 'ubuntu-latest' }}"
+      ],
+      [
+        "brand: \\{description: \"brand slug\", required: true, default: glitch-broadcast\\}",
+        "brand: {description: \"brand slug (empty = brands/DEFAULT)\", required: false, default: \"\"}"
+      ],
+      [
+        "\\$\\{\\{ inputs\\.brand \\|\\| 'glitch-broadcast' \\}\\}",
+        "${{ inputs.brand || vars.BRAND }}"
+      ],
+      [
+        "--brand glitch-broadcast ",
+        ""
+      ],
+      [
+        "open\\('brands/glitch-broadcast/config\\.yaml'\\)",
+        "open('brands/'+open('brands/DEFAULT').read().strip()+'/config.yaml')"
+      ],
+      [
+        "assert \"Glitch Broadcast\" not in text and \"Payam\" not in text, p",
+        "assert \"My Brand\" not in text, p"
+      ],
+      [
+        "(?i)\\bpayam-reference",
+        "owner-reference"
+      ],
+      [
+        "(?s)\" Pick fun topics first from the four pillars.*?\" Check\\)\\. Read\"",
+        "\" Pick topics from the brand's pillars (brands/<brand>/voice.md). Read\""
+      ],
+      [
+        "\"https://payaml3\\.github\\.io/glitch-broadcast-site/callback\\.html\"",
+        "os.environ.get(\"TIKTOK_REDIRECT_URI\", \"https://example.com/tiktok/callback.html\")"
+      ],
+      [
+        "GLITCH_BROADCAST_",
+        "MY_BRAND_"
+      ],
+      [
+        "glitch_broadcast",
+        "my_brand"
+      ],
+      [
+        "glitch-broadcast",
+        "my-brand"
+      ],
+      [
+        "glitchbroadcast",
+        "mybrand"
+      ],
+      [
+        "Glitch Broadcast",
+        "My Brand"
+      ],
+      [
+        "(^|(?<=[.!?:\"(]\\s))Payam's",
+        "The founder's"
+      ],
+      [
+        "(^|(?<=[.!?:\"(]\\s))Payam\\b(?!l3)",
+        "The founder"
+      ],
+      [
+        "Payam's",
+        "the founder's"
+      ],
+      [
+        "\\bPayam\\b(?!l3)",
+        "the founder"
+      ],
+      [
+        "(brands|data|videos)/my-brand/",
+        "\\1/<brand>/",
+        [
+          "*.md",
+          "tools/film_buffer.py",
+          "tools/learn.py",
+          "channelkit/*.py"
+        ]
+      ],
+      [
+        "(^|(?<=[.!?:\"(]\\s)|(?<=# ))Sig's",
+        "The mascot's"
+      ],
+      [
+        "(^|(?<=[.!?:\"(]\\s)|(?<=# ))Sig\\b",
+        "The mascot"
+      ],
+      [
+        "Sig's",
+        "the mascot's"
+      ],
+      [
+        "\\bSig\\b",
+        "the mascot"
+      ],
+      [
+        "\\bGlitch's line\\b",
+        "the first brand's line"
+      ],
+      [
+        "build him with",
+        "build it with"
+      ],
+      [
+        "hosts: he opens",
+        "hosts: it opens"
+      ],
+      [
+        "^\"\"\"the mascot, the channel's retro-TV robot, as a 3D character for Blender scenes \\(brands/my-brand/mascot\\)\\.",
+        "\"\"\"The default 3D host for Blender scenes: a friendly robot any brand can use as it is. A brand with its own 3D\ncharacter puts it in brands/<slug>/mascot/mascot3d.py with the same functions, and this module hands every call to it.",
+        [
+          "renderers/blender/mascot3d.py"
+        ]
+      ],
+      [
+        "on screen: he talks with",
+        "on screen: it talks with",
+        [
+          "renderers/blender/mascot3d.py"
+        ]
+      ],
+      [
+        "\\n*\\Z",
+        "\n\n# A brand's own 3D character replaces this default: brands/<slug>/mascot/mascot3d.py with the same functions\n# (build, talk, blink, bob, pose, expression, show, hide). Engine upgrades never touch the brand folder.\ndef _brand_override() -> None:\n    import importlib.util\n    import os\n    from pathlib import Path\n    root = Path(__file__).resolve().parents[2]\n    default = root / \"brands\" / \"DEFAULT\"\n    slug = os.environ.get(\"BRAND\") or (default.read_text(encoding=\"utf-8\").strip() if default.exists() else \"\")\n    f = root / \"brands\" / slug / \"mascot\" / \"mascot3d.py\"\n    if not slug or not f.is_file():\n        return\n    spec = importlib.util.spec_from_file_location(\"brand_mascot3d\", f)\n    mod = importlib.util.module_from_spec(spec)\n    spec.loader.exec_module(mod)\n    for name in (\"build\", \"talk\", \"blink\", \"bob\", \"pose\", \"expression\", \"show\", \"hide\", \"POSES\"):\n        if hasattr(mod, name):\n            globals()[name] = getattr(mod, name)\n\n\n_brand_override()\n",
+        [
+          "renderers/blender/mascot3d.py"
+        ]
+      ],
+      [
+        "^## Operating protocol\\n",
+        "## Operating protocol\n\n- **First session in a new repo** (no brand folder in `brands/` besides `_template`): set the brand up with the founder by following `INSTALL.md` step 2, one plain question at a time.\n",
+        [
+          "AGENTS.md"
+        ]
+      ]
+    ],
+    "forbid": [
+      "(?i)glitch[ -_]?broadcast",
+      "(?i)\\bpayam\\b",
+      "(?i)detent",
+      "(?i)dekern",
+      "@gmail\\.com",
+      "payaml3\\.github\\.io",
+      "\\bSig\\b",
+      "\\bGlitch\\b",
+      "sig3d",
+      "sig-ar",
+      "SigAR",
+      "\\bsigar\\b",
+      "scenes_with_sig",
+      "\"sig\": (?!signature)",
+      "\\bsig\\.json"
+    ],
+    "seed": [
+      "founder/",
+      ".claude/",
+      ".codex/",
+      "Makefile",
+      "evals/",
+      "AGENTS.md",
+      "CLAUDE.md"
+    ],
+    "map": [
+      [
+        "brands/glitch-broadcast/roles.json",
+        "brands/_template/roles.json",
+        [
+          [
+            "My Brand",
+            "{name}"
+          ],
+          [
+            "brands/<brand>/",
+            "brands/{slug}/"
+          ]
+        ]
+      ]
+    ],
+    "gate_workflows": {
+      "variable": "STUDIO_LIVE",
+      "skip": [
+        "test.yml",
+        "engine-upgrade.yml",
+        "explainer3d.yml",
+        "governance.yml",
+        "deploy-release.yml"
+      ]
+    },
+    "rename": [
+      [
+        "renderers/blender/sig3d.py",
+        "renderers/blender/mascot3d.py"
+      ],
+      [
+        "renderers/sig-ar/src/SigAR.tsx",
+        "renderers/mascot-ar/src/MascotAR.tsx"
+      ],
+      [
+        "renderers/sig-ar/",
+        "renderers/mascot-ar/"
+      ],
+      [
+        "channelkit/sigar.py",
+        "channelkit/mascot_ar.py"
+      ],
+      [
+        "tests/test_sigar.py",
+        "tests/test_mascot_ar.py"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,237 @@
+# Makes the 3D film of one Short on the Mac render box with the explainer-3d skill (Blender Cycles + HyperFrames),
+# driven by Claude Code from docs/explainer-3d-brief.md. Free to run: the Mac renders, no GPU rental, no credits.
+# The skill stays on the Mac (~/.claude/skills/explainer-3d) under its buyer licence and never enters this repo.
+# Claude runs on a narrow allowlist (the founder's choice, 2026-12-13): the film tools and file edits only; any other
+# tool call is refused. Nothing is published here: the files go through our QA and the normal publish gate.
+name: explainer3d
+on:
+  schedule:
+    - cron: "7 */2 * * *"   # every 2 hours, round the clock: if the Mac is free and a fact-checked Short waits, film it
+                            # (one film at a time; a check with nothing waiting ends in a minute). 3 Shorts a day fit in ~18 h.
+  push:   # a Short just became fact-checked on main: film it now if the Mac is free (a busy Mac queues one check)
+    branches: [main]
+    paths: ["videos/**/video.json"]
+  workflow_dispatch:   # also started by film-to-inbox the moment a film is done, so the Mac goes straight to the next
+    inputs:
+      video: {description: "video id (videos/<brand>/<id>); empty = the next fact-checked Short", required: false, default: ""}
+      brand: {description: "brand slug (empty = brands/DEFAULT)", required: false, default: ""}
+permissions:
+  contents: read
+  actions: write   # the Mac starts its own next check (last step): GitHub's cron fired only about once a day here
+concurrency: {group: explainer3d, cancel-in-progress: false}
+jobs:
+  film:
+    if: ${{ vars.FILM_MACHINE == 'mac' }}   # only a repo with its own Mac render box (docs/new-brand.md, Filming)
+    runs-on: [self-hosted, macOS, ARM64]   # the Mac render box; the Ubuntu runner is Linux X64
+    timeout-minutes: 1200
+    env:
+      BRAND: ${{ inputs.brand || vars.BRAND }}
+      VIDEO: ${{ inputs.video }}
+      E3D_REF: ${{ vars.E3D_REF }}
+      # Claude Code's sign-in for a background job: made once on the Mac with `claude setup-token`, saved by the founder as a repo secret
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      # The latest main, not the commit that queued this run: a run waits behind the film before it (the founder
+      # 2026-12-19: goosebumps was filmed from a script fixed hours earlier).
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - name: Check the Mac has the skill and the tools
+        run: |
+          test -f "$HOME/.claude/skills/explainer-3d/SKILL.md" || { echo "::error::explainer-3d skill missing on the Mac (~/.claude/skills/explainer-3d)"; exit 1; }
+          export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+          command -v claude && command -v node && command -v ffmpeg
+          # The brief's look rules (sample film, 2026-12-16) need the skill's glide camera path and anatomy helpers.
+          # An older copy of the skill lacks them: warn, so the founder can update it on the Mac; the film still runs.
+          S="$HOME/.claude/skills/explainer-3d"
+          grep -q "def mv_glide" "$S/blender/lib.py" 2>/dev/null || echo "::warning::the Mac's explainer-3d skill has no glide camera path (mv_glide): update it to the 2026-11-20 version"
+          test -f "$S/blender/anatomy.py" || echo "::warning::the Mac's explainer-3d skill has no anatomy helpers (blender/anatomy.py): update it to the 2026-11-20 version"
+          # Python 3.12 from Homebrew: macOS's own python3 is 3.9, where pip only finds an old Chatterbox (0.1.3),
+          # not the 0.1.7 that made the voice the founder approved.
+          [ -x /opt/homebrew/bin/python3.12 ] || brew install python@3.12
+          /opt/homebrew/bin/python3.12 -m venv "$RUNNER_TEMP/venv" && . "$RUNNER_TEMP/venv/bin/activate"
+          python --version && pip install --quiet --upgrade pip && pip install --quiet pyyaml pillow numpy pocketsphinx
+          # Earshot: sound effects from words, offline, MIT (founder 2026-12-16); pinned to the reviewed commit (channelkit/sfx.py)
+          pip install --quiet "earshot @ git+https://github.com/Leonxlnx/earshot@7a7f7c5c70d4a763a1eca4b3666af7c77e313f97" && earshot --version
+          echo "E3D_WORK=$HOME/e3d-work" >> "$GITHUB_ENV"
+      - name: Pick the Short (or a chapter of the weekly long video)
+        id: pick
+        run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
+          # With --work, next-film may pick the weekly long video (B-05) when the Shorts are 6 or more ahead.
+          v="${VIDEO:-$(python -m channelkit next-film --failed-dir "$HOME/e3d-work/failed" --work "$E3D_WORK")}"
+          echo "VIDEO=$v" >> "$GITHUB_ENV"; echo "video=$v" >> "$GITHUB_OUTPUT"
+          [ -n "$v" ] && echo "Filming $v" || { echo "No fact-checked Short is waiting: nothing to film tonight."; exit 0; }
+          kind=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['kind'])" "videos/$BRAND/$v/video.json")
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          if [ "$kind" = long ]; then
+            ch=$(python -m channelkit long next "$v" --work "$E3D_WORK")
+            n=$(python -c "import json,sys; print(len(json.load(open(sys.argv[1])).get('chapters') or []))" "videos/$BRAND/$v/script.json")
+            echo "chapter=$ch" >> "$GITHUB_OUTPUT"; echo "CHAPTER=$ch" >> "$GITHUB_ENV"; echo "CHAPTERS=$n" >> "$GITHUB_ENV"
+            [ -n "$ch" ] && echo "Long video: filming chapter $ch of $n" || echo "Long video: every chapter is filmed; joining them"
+          fi
+      - name: Voice (the founder's cloned voice, Chatterbox on the Mac; skipped when the narration is already in it)
+        if: steps.pick.outputs.video != ''
+        run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
+          export PATH="/opt/homebrew/bin:$PATH"
+          pip install --quiet "chatterbox-tts==0.1.7" "setuptools<81"  # the version of the approved clone test
+          d="videos/$BRAND/$VIDEO"; keep="$E3D_WORK/$VIDEO/voice"
+          # A long video is filmed over several runs and each checkout starts clean: every chapter must be cut from
+          # the same take, so the first run's narration is kept on the Mac and put back before the voice step.
+          if [ "${{ steps.pick.outputs.kind }}" = long ] && [ -f "$keep/narration.mp3" ]; then
+            cp "$keep"/narration.mp3 "$keep"/narration.voice "$keep"/voice.json "$d/" 2>/dev/null || true
+          fi
+          python -m channelkit voice "$VIDEO"
+          if [ "${{ steps.pick.outputs.kind }}" = long ]; then
+            mkdir -p "$keep"; cp "$d"/narration.mp3 "$d"/narration.voice "$d"/voice.json "$keep/" 2>/dev/null || true
+          fi
+      - name: Cut the long video's chapter inputs (its beats, words and narration slice)
+        if: steps.pick.outputs.kind == 'long' && steps.pick.outputs.chapter != ''
+        run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
+          export PATH="/opt/homebrew/bin:$PATH"
+          python -m channelkit long prepare "$VIDEO" "$CHAPTER" --work "$E3D_WORK"
+      - name: Make the film (Claude Code follows the skill step by step)
+        if: steps.pick.outputs.video != '' && (steps.pick.outputs.kind != 'long' || steps.pick.outputs.chapter != '')
+        run: |
+          export PATH="$RUNNER_TEMP/venv/bin:$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+          mkdir -p "$E3D_WORK"
+          # Claude Code stops a background command after BASH_MAX_TIMEOUT_MS (2 hours here by default): the ears film's
+          # 3 h 40 min render was cut at 518 of 980 frames (2026-12-16). Allow up to 6 hours per command.
+          export BASH_MAX_TIMEOUT_MS=21600000
+          if [ -n "$CHAPTER" ]; then
+            nn=$(printf '%02d' "$CHAPTER")
+            ask="Video: $VIDEO, brand: $BRAND, chapter $CHAPTER of $CHAPTERS of the weekly long video (folder \$E3D_WORK/$VIDEO/chapters/$nn). Follow both briefs exactly; the second wins where they differ.
+
+          $(cat docs/explainer-3d-brief.md)
+
+          $(cat docs/explainer-3d-long-brief.md)"
+          else
+            ask="Video: $VIDEO, brand: $BRAND. Follow this brief exactly.
+
+          $(cat docs/explainer-3d-brief.md)"
+          fi
+          caffeinate -i claude -p "$ask" \
+            --permission-mode acceptEdits \
+            --add-dir "$E3D_WORK" "$HOME/.claude/skills/explainer-3d" "$HOME/.explainer-3d" \
+            --allowedTools "Read" "Write" "Edit" "Glob" "Grep" \
+              "Bash(node:*)" "Bash(python3:*)" "Bash(python:*)" "Bash(blender:*)" "Bash(ffmpeg:*)" "Bash(ffprobe:*)" "Bash(earshot:*)" \
+              "Bash(mkdir:*)" "Bash(cp:*)" "Bash(ls:*)" "Bash(cat:*)" "Bash(head:*)" "Bash(tail:*)" \
+            --output-format stream-json --verbose > "$RUNNER_TEMP/claude.jsonl" 2>&1 || { tail -c 6000 "$RUNNER_TEMP/claude.jsonl"; exit 1; }
+          tail -c 4000 "$RUNNER_TEMP/claude.jsonl"
+          # No film handed back means the film did not finish: fail here, so the Short is marked and nothing is handed over.
+          if [ -n "$CHAPTER" ]; then
+            test -f "$E3D_WORK/$VIDEO/chapters/$nn/chapter.mp4" || { echo "::error::no chapter was handed back (chapters/$nn/chapter.mp4)"; exit 1; }
+          else
+            test -f "videos/$BRAND/$VIDEO/render/short-youtube.mp4" || { echo "::error::no film was handed back (render/short-youtube.mp4)"; exit 1; }
+          fi
+      - name: Master the sound and record where the mascot is
+        if: steps.pick.outputs.video != ''
+        run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
+          export PATH="/opt/homebrew/bin:$PATH"
+          d="videos/$BRAND/$VIDEO"
+          for f in "$d"/render/short*.mp4; do [ -f "$f" ] && python -m channelkit master "$f"; done
+          if [ "${{ steps.pick.outputs.kind }}" = long ]; then
+            # Each chapter keeps its own the mascot record beside its film; the whole film is mastered when it is joined.
+            [ -n "$CHAPTER" ] || exit 0
+            cd_="$E3D_WORK/$VIDEO/chapters/$(printf '%02d' "$CHAPTER")"; scenes="$cd_/blender"
+            n=$(grep -l "mascot3d.build" "$scenes"/*.py 2>/dev/null | wc -l | tr -d ' ')
+            talks=$(grep -l "mascot3d.talk" "$scenes"/*.py 2>/dev/null | wc -l | tr -d ' ')
+            printf '{"scenes_with_mascot": %s, "talks": %s, "end_card": false}\n' "$n" "$([ "$talks" -gt 0 ] && echo true || echo false)" > "$cd_/mascot.json"
+            cat "$cd_/mascot.json"; exit 0
+          fi
+          # Scene scripts anywhere under the project, not only blender/*.py: the burp film (2026-12-18) kept its scene
+          # elsewhere, so the mascot, on screen and talking twice, was counted in no scene and QA failed a clean film.
+          scenes="$E3D_WORK/$VIDEO/blender"
+          n=$(grep -rl --include='*.py' "mascot3d.build" "$E3D_WORK/$VIDEO" 2>/dev/null | wc -l | tr -d ' ')
+          talks=$(grep -rl --include='*.py' "mascot3d.talk" "$E3D_WORK/$VIDEO" 2>/dev/null | wc -l | tr -d ' ')
+          end=$(grep -l "mascot3d.build" "$scenes"/endcard.py 2>/dev/null | wc -l | tr -d ' ')
+          printf '{"scenes_with_mascot": %s, "talks": %s, "end_card": %s}\n' "$n" \
+            "$([ "$talks" -gt 0 ] && echo true || echo false)" "$([ "$end" -gt 0 ] && echo true || echo false)" > "$d/mascot.json"
+          cat "$d/mascot.json"
+      - name: Join the long video once every chapter is filmed (chapters, -14 LUFS, thumbnail)
+        id: long
+        if: steps.pick.outputs.kind == 'long'
+        run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
+          export PATH="/opt/homebrew/bin:$PATH"
+          left=$(python -m channelkit long next "$VIDEO" --work "$E3D_WORK")
+          if [ -n "$left" ]; then echo "Chapter $left is next: the long video is not finished yet."; echo "ready=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          d="videos/$BRAND/$VIDEO"
+          python -m channelkit long assemble "$VIDEO" --work "$E3D_WORK"
+          # QA reads each chapter's checks from render/3d-film/chNN/ like a Short's from render/3d-film/
+          for c in "$E3D_WORK/$VIDEO"/chapters/*/; do
+            nn=$(basename "$c"); mkdir -p "$d/render/3d-film/ch$nn"
+            cp -R "$c/qc" "$d/render/3d-film/ch$nn/" 2>/dev/null || true
+            cp "$c"/mascot.json "$c"/prerender.json "$c"/report-*.json "$c"/DECISIONS.md "$d/render/3d-film/ch$nn/" 2>/dev/null || true
+          done
+          cat "$E3D_WORK/$VIDEO"/chapters/*/credits.txt 2>/dev/null | sort -u > "$d/credits.txt" || true
+          [ -s "$d/credits.txt" ] || rm -f "$d/credits.txt"
+          python -m channelkit cover "$VIDEO" --png-only
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+      - name: QA (AI label, captions, budget, the mascot, music, loudness); never publishes
+        if: steps.pick.outputs.video != '' && (steps.pick.outputs.kind != 'long' || steps.long.outputs.ready == 'yes')
+        run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
+          export PATH="/opt/homebrew/bin:$PATH"
+          # The script as it is on main now: a script fixed during the render fails QA ("filmed words match the
+          # script") instead of handing an old film over (the founder 2026-12-19).
+          git fetch -q origin main && git checkout FETCH_HEAD -- "videos/$BRAND/$VIDEO/script.json" || echo "::warning::could not refresh the script from main"
+          python -m channelkit qa "$VIDEO"
+      - name: Collect the film for the publish inbox
+        if: always() && steps.pick.outputs.video != '' && (steps.pick.outputs.kind != 'long' || steps.long.outputs.ready == 'yes')
+        run: |
+          d="videos/$BRAND/$VIDEO"; out="$RUNNER_TEMP/out"; mkdir -p "$out/$d/render"
+          cp "$d"/render/short*.mp4 "$d"/render/long.mp4 "$out/$d/render/" 2>/dev/null || true
+          cp "$d"/chapters.json "$d"/cover.png "$d"/credits.txt "$out/$d/" 2>/dev/null || true
+          cp -R "$d/render/3d-film" "$out/$d/render/" 2>/dev/null || true
+          cp "$d"/qa.json "$d"/narration.mp3 "$d"/narration.voice "$d"/mascot.json "$d"/music.json "$d"/sfx.json "$d"/voice.json "$d"/transcript.json "$out/$d/" 2>/dev/null || true
+          printf '{"video": "%s", "brand": "%s"}\n' "$VIDEO" "$BRAND" > "$out/film.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.pick.outputs.video != '' && (steps.pick.outputs.kind != 'long' || steps.long.outputs.ready == 'yes')
+        with:
+          name: film
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+          # The film has to cross from the Mac to the Ubuntu runner, and film-to-inbox picks it up within minutes:
+          # one day is enough and keeps GitHub's Actions storage (0.5 GB free) from filling up (founder 2026-12-18).
+          retention-days: 1
+      # GitHub's schedule above is not reliable (on 14 and 15 December it fired once a day, not every 2 hours), so
+      # the Mac keeps itself busy: after every run it starts the next check, after 30 minutes when nothing was
+      # waiting and after 5 when it just filmed. Free on the Mac. Set the repo variable E3D_LOOP to "off" to stop it.
+      # A failed film goes to the back of the queue (next-film --failed-dir), so the Mac moves on to the next
+      # ready Short instead of retrying the same one; a film that passes clears its mark. Two failures of the same
+      # unchanged script and the Mac stops trying it until the script is fixed (16 December: ten wasted runs).
+      - name: Mark a failed film
+        if: always() && steps.pick.outputs.video != ''
+        run: |
+          mkdir -p "$HOME/e3d-work/failed"; f="$HOME/e3d-work/failed/$VIDEO"
+          if [ "${{ job.status }}" = success ]; then rm -f "$f"; exit 0; fi
+          # "<script sha1, 12 hex> <failures>": after 2 failures of the same script next-film skips it until it changes
+          h=$(shasum "videos/$BRAND/$VIDEO/script.json" 2>/dev/null | cut -c1-12)
+          n=0; read -r oh on < "$f" 2>/dev/null && [ "$oh" = "$h" ] && n="${on:-0}"
+          echo "$h $((n + 1))" > "$f"
+      # A run started by the workflow token (this loop) fires no workflow_run event, so film-to-inbox never saw the
+      # bone film (15 December). The Mac hands its film over itself; curl because gh is not on this runner's PATH.
+      - name: Hand the film to the publish inbox
+        if: success() && steps.pick.outputs.video != '' && (steps.pick.outputs.kind != 'long' || steps.long.outputs.ready == 'yes')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/film-to-inbox.yml/dispatches" \
+            -d "{\"ref\":\"main\",\"inputs\":{\"run_id\":\"$GITHUB_RUN_ID\"}}"
+      - name: Start the Mac's next check
+        if: always() && vars.E3D_LOOP != 'off'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PICKED: ${{ steps.pick.outputs.video }}
+        run: |
+          sleep "$([ -n "$PICKED" ] && echo 300 || echo 1800)"
+          api() { curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                    "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/$1/dispatches" -d "$2"; }
+          api explainer3d.yml "{\"ref\":\"main\",\"inputs\":{\"brand\":\"$BRAND\"}}" || echo "::warning::could not start the next check"
+          # The agents' own 30-minute schedule misfires the same way, so the Mac's loop also starts an agents check:
+          # the scriptwriter and fact checker keep the film buffer full even when nothing else wakes them.
+          api agents.yml '{"ref":"main"}' || echo "::warning::could not start an agents check"

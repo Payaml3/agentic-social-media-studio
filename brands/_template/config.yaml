@@ -1,0 +1,96 @@
+# {name}: everything brand-specific the engine (channelkit) reads. Owner-edited, through a pull request.
+channel:
+  name: {name}
+  slug: {slug}
+  owner: {owner}                 # approves long-form videos (a name for messages, not a login)
+  niche: {niche}
+  mascot: null                   # brand.md and mascot/ describe it
+  country: {country}
+  language: en
+  audience: "{audience}"
+  made_for_kids: false          # enforced: the publisher refuses anything else
+
+goal:
+  statement: "YouTube Partner Program ad-revenue tier by {due}"
+  due: {due}
+  targets: {subscribers: 1000, watch_hours: 4000}   # YPP: 4,000 hours (or 10M Shorts views in 90 days)
+  key_results:
+    - {id: KR1, name: "Subscribers", target: 1000, due: {due}}
+    - {id: KR2, name: "Long-form watch hours, last 365 days", target: 4000, due: {due}}
+    - {id: KR3, name: "Policy warnings or demonetized videos", target: 0}
+
+# Publishing mode. Safe default: everything waits for the owner's approval.
+publishing:
+  shorts: founder_approval       # or auto_after_qa: Shorts go live once QA passes
+  long: founder_approval         # long-form waits for the founder's approval
+  # kill switch: data/{slug}/KILL_SWITCH (this brand) or data/KILL_SWITCH (every brand)
+  default_privacy: private       # uploads start private, then publishAt schedules them
+  timezone: Europe/London
+  slots_utc: {long: "17:00", shorts: ["12:00", "16:00", "20:00"]}
+
+# Cadence ramp. The analyst moves the stage; caps are hard limits no agent can raise.
+cadence:
+  stage: start
+  stages:
+    start: {long_per_week: 3, shorts_per_week: 14}
+    push:  {long_per_week: 5, shorts_per_week: 21}
+    max:   {long_per_week: 7, shorts_per_week: 21}
+  promote_if:
+    long_avg_view_pct_min: 35
+    shorts_viewed_vs_swiped_min: 60
+    policy_warnings_max: 0
+    founder_reject_rate_max: 0.2
+  hard_caps:
+    long_per_day: 1
+    shorts_per_day: 3
+    same_subtopic_days: 7
+    max_similarity: 0.55         # idea/script similarity to any published video (0-1)
+
+policy:
+  banned_advice_topics: [medical, health advice, legal advice, financial advice, investing, crypto tips, political persuasion]
+  forbid_realistic_real_people: true
+  disclosure: auto               # QA sets containsSyntheticMedia when realistic AI footage or voice is used
+
+production:
+  # How videos are made (python -m channelkit modes): film3d | ar | cards; planned: motion2d, footage_edit.
+  # Other brands never render on the Mac: film3d uses a rented GPU (render3d.backend: runpod).
+  mode: cards
+  long_minutes: [8, 12]
+  short_seconds: [30, 60]
+  words_per_minute: 150
+  # Cheapest first: piper (free, offline) > google (1M chars/month free, GOOGLE_TTS_API_KEY) > higgsfield (credits) > elevenlabs
+  tts_provider: piper
+  tts_voice_id: voices/en_GB-alan-medium.onnx   # Piper voice, downloaded by setup (not committed); for google e.g. en-GB-Neural2-B
+  # Visuals, cheapest first. Paid AI clips only when nothing free shows the idea, and never past budget.higgsfield caps.
+  visuals_order: [mascot_stills, stock_footage, text_cards, ai_clip]
+  stock_sources: [pexels, pixabay]   # free; PEXELS_API_KEY / PIXABAY_API_KEY
+
+# Money. "lean" is the no-income setup: every cap here is a hard limit in code (channelkit/budget.py, QA and
+# the visuals agent refuse to go past it). Raise it only through a pull request once the channel earns.
+budget:
+  mode: lean                     # lean | growth
+  higgsfield:
+    plan: plus                   # about 49 USD a month for 1,000 credits; subscription credits don't roll over
+    monthly_credits_cap: 950     # leave a margin under the plan's 1,000
+    per_long_max: 80             # about 27 credits of narration + 1 AI clip (35) + slack
+    per_short_max: 6             # Shorts are stills + narration, or cuts from a long video (0 credits)
+    ai_clips_per_long_max: 1     # everything else is mascot stills with motion (zoom/pan) and text cards
+    ai_clips_per_short_max: 0
+    voice_model: text2speech_v2/minimax   # about half the price of seed_audio for the same text
+  claude:
+    plan: pro                    # autopilot uses the CLAUDE_CODE_OAUTH_TOKEN from the owner's subscription
+    company_monthly_usd_cap: 200 # API-equivalent cap across all roles (founder/heartbeats.json)
+    default_model: haiku         # routine roles; scriptwriter and fact checker use sonnet (roles.json tier)
+  hosting: {dashboard: "cloudflare or vercel, free tier", github_actions: "free minutes; renders run in agent sessions"}
+
+# Look and feel: render.py and the dashboard read these. Hex colours from brand.md.
+style:
+  palette: {bg: "#111111", panel: "#333333", highlight: "#FFFFFF", accent: "#FF7A1A", text: "#F4F4F4"}
+  font_file: null                # optional, a .ttf/.otf inside this brand folder
+  mascot_sheet: null             # e.g. mascot/sheet.png
+  image_prompt_prefix: ""
+  format: ar                     # ar (mascot over realistic shots, renderers/mascot-ar) | cards (channelkit render)
+  mascot_puppet: mascot/puppet   # pose0-2.png + poses.json; see renderers/mascot-ar/README.md
+  realistic_prompt_prefix: "Photorealistic, shot on a phone, natural light, no people, no logos, no text."
+  realistic_per_short: [3, 5]
+  quality: {min_hook_score: 65, max_words_per_beat: 14, max_realistic_stills: 5}

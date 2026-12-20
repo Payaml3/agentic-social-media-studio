@@ -1,0 +1,1 @@
+inter-display-black.woff2: Inter Display Black (brands/<brand>/fonts/), subset to Latin for the channel dashboard. Inter by The Inter Project Authors (https://github.com/rsms/inter), SIL Open Font License 1.1 (https://openfontlicense.org).

@@ -1,0 +1,50 @@
+# Topic covers for Shorts already on YouTube (founder 2026-12-15): makes each one's cover.png (channelkit cover)
+# and sets it as the YouTube thumbnail. YouTube opens custom Shorts thumbnails only to some channels (Partner
+# Program, 2026): a refusal is printed and the cover.png is still committed for the next try. New Shorts get their
+# cover in film-to-inbox and publish, so this is only for the ones uploaded before.
+name: covers
+on:
+  workflow_dispatch:
+    inputs:
+      brand: {description: "brand slug (empty = brands/DEFAULT)", required: false, default: ""}
+permissions:
+  contents: write
+concurrency: {group: publish, cancel-in-progress: false}
+jobs:
+  covers:
+    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
+    runs-on: ${{ vars.PUBLISH_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    env:
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      BRAND: ${{ inputs.brand || vars.BRAND }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          pip install --quiet pyyaml pillow "google-api-python-client>=2.100" "google-auth>=2.20"
+          # This runner has no ffmpeg and no sudo: a static ffmpeg from pip (only frames are read here, no ffprobe).
+          if ! command -v ffmpeg; then
+            pip install --quiet imageio-ffmpeg && mkdir -p "$RUNNER_TEMP/bin"
+            ln -sf "$(python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/bin/ffmpeg"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Cover and thumbnail for every Short on YouTube
+        run: |
+          test -n "$BRAND" && [[ "$BRAND" =~ ^[a-z0-9-]+$ ]] || { echo "bad brand"; exit 1; }
+          for d in videos/"$BRAND"/*/; do   # every Short: by publish.json, or found on the channel by title
+            id=$(basename "$d")
+            grep -q '"kind": "short"' "$d/video.json" || continue
+            grep -qE '"stage": "(qa_passed|scheduled|live)"' "$d/video.json" || continue   # only finished Shorts
+            python -m channelkit --brand "$BRAND" cover "$id" --png-only --set-youtube || echo "::warning::$id: no cover"
+          done
+      - name: Commit the covers
+        run: |
+          git add videos/"$BRAND"/*/cover.png 2>/dev/null || true
+          git diff --cached --quiet && { echo "no new covers"; exit 0; }
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Topic covers for the Shorts already on YouTube"
+          git push origin HEAD:main

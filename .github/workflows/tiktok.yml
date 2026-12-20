@@ -1,0 +1,67 @@
+# Posts one Short to TikTok with the brand's credentials (TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET,
+# TIKTOK_REFRESH_TOKEN), by hand from the Actions tab. Videos that reach the publish inbox go to TikTok as
+# drafts on their own (publish.yml, publish/tiktok/). Direct posting from here works
+# only as SELF_ONLY on a private account until TikTok audits the app.
+# The render comes from git: the commit that added publish/inbox/<brand>/<video-id>.mp4 (ref).
+# The publisher's own rules still apply: kill switch, QA passed, Shorts only, and the AI label (is_aigc).
+name: tiktok
+on:
+  workflow_dispatch:
+    inputs:
+      video: {description: "video id (videos/<brand>/<id>)", required: true}
+      brand: {description: "brand slug (empty = brands/DEFAULT)", required: false, default: ""}
+      ref: {description: "commit whose publish/inbox holds the render", required: true}
+      privacy: {description: "TikTok privacy level (direct posts)", required: true, default: SELF_ONLY}
+      draft: {description: "send to the TikTok inbox as a draft instead of posting", type: boolean, default: false}
+      live: {description: "really post (unticked = dry run)", type: boolean, default: false}
+permissions:
+  contents: read
+concurrency: {group: tiktok, cancel-in-progress: false}
+jobs:
+  post:
+    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
+    runs-on: ${{ vars.PUBLISH_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    env:
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+      IN_VIDEO: ${{ inputs.video }}
+      IN_BRAND: ${{ inputs.brand || vars.BRAND }}
+      IN_REF: ${{ inputs.ref }}
+      IN_PRIVACY: ${{ inputs.privacy }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet pyyaml pillow requests
+      - name: Get the render
+        run: |
+          dir="videos/$IN_BRAND/$IN_VIDEO"
+          test -f "$dir/video.json" || { echo "::error::no such video: $dir"; exit 1; }
+          mkdir -p "$dir/render"
+          git show "$IN_REF:publish/inbox/$IN_BRAND/$IN_VIDEO.mp4" > "$dir/render/short.mp4"
+          ls -l "$dir/render/short.mp4"
+      - name: Post
+        env:
+          TIKTOK_REFRESH_TOKEN_OUT: ${{ runner.temp }}/tiktok_refresh_token
+        run: |
+          live=""; [ "${{ inputs.live }}" = "true" ] && live="--live"
+          [ "${{ inputs.draft }}" = "true" ] && live="$live --draft"
+          python -m channelkit --brand "$IN_BRAND" tiktok-post "$IN_VIDEO" --privacy "$IN_PRIVACY" $live | tee result.json
+          python -c "import json,sys; r=json.load(open('result.json')); sys.exit(0 if r.get('uploaded') or r.get('dry_run') else 1)"
+      - name: Save the rotated refresh token
+        # TikTok can retire a refresh token once it has been used, so the newest one goes back into
+        # GitHub Secrets. Needs TIKTOK_SECRET_WRITER: a fine-grained token with "Secrets: write" on
+        # this repository only, added by the founder.
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.TIKTOK_SECRET_WRITER }}
+          NEW_TOKEN_FILE: ${{ runner.temp }}/tiktok_refresh_token
+        run: |
+          [ -s "$NEW_TOKEN_FILE" ] || { echo "no new refresh token"; exit 0; }
+          if [ "$(cat "$NEW_TOKEN_FILE")" = "$TIKTOK_REFRESH_TOKEN" ]; then echo "refresh token unchanged"; rm -f "$NEW_TOKEN_FILE"; exit 0; fi
+          [ -n "$GH_TOKEN" ] || { echo "::error::TikTok rotated the refresh token but TIKTOK_SECRET_WRITER is not set, so the next run will fail"; rm -f "$NEW_TOKEN_FILE"; exit 1; }
+          gh secret set TIKTOK_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY" < "$NEW_TOKEN_FILE"
+          rm -f "$NEW_TOKEN_FILE"; echo "refresh token rotated and saved"

@@ -1,0 +1,111 @@
+# Renders a video's 3D beats (Blender) and AI beats (image-to-video) on a rented RunPod GPU and keeps the clips on the runner's disk (plus a one-day artifact).
+# The pod is deleted after every run; monthly spend is capped in brands/<brand>/config.yaml (production.render3d).
+name: render3d
+on:
+  workflow_dispatch:
+    inputs:
+      video: {description: "video id (videos/<brand>/<id>)", required: true}
+      brand: {description: "brand slug (empty = brands/DEFAULT)", required: false, default: ""}
+      preview: {description: "only 3 small stills per shot", type: boolean, default: false}
+      clips_from_run: {description: "reuse the AI/3D shots of this earlier run id (no GPU spend)", required: false, default: ""}
+      final: {description: "after the shots, build the whole Short (voice, captions, sound) and run QA", type: boolean, default: false}
+permissions:
+  contents: read
+  actions: read   # only to fetch an earlier run's shots (clips_from_run)
+concurrency: {group: render3d, cancel-in-progress: false}
+jobs:
+  render:
+    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
+    runs-on: ${{ vars.S2S_AGENT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 120   # a full Short's AI shots with retries need up to 90 minutes on the pod
+    env:
+      BRAND: ${{ inputs.brand || vars.BRAND }}
+      RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet pyyaml pillow numpy pocketsphinx
+      - id: month
+        run: echo "m=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      # The monthly GPU cap needs every earlier run's spend: keep the ledger in the Actions cache.
+      # Each run saves a new entry; the newest one of this month is restored (main's entries are shared with branches).
+      - name: Restore GPU spend ledger
+        uses: actions/cache/restore@v4
+        with:
+          path: data/${{ inputs.brand || vars.BRAND }}/gpu.jsonl
+          key: gpu-ledger-${{ inputs.brand || vars.BRAND }}-${{ steps.month.outputs.m }}-${{ github.run_id }}
+          restore-keys: gpu-ledger-${{ inputs.brand || vars.BRAND }}-${{ steps.month.outputs.m }}-
+      # Each run's shots are kept on the runner's own disk ($HOME/channelkit-runs/render3d/<run id>), so a reuse
+      # costs no GitHub storage; the artifact (kept one day) is only the fallback when the runner has no copy.
+      - name: Reuse the shots of an earlier run (from the runner's disk)
+        id: local
+        if: inputs.clips_from_run != ''
+        env:
+          RUN: ${{ inputs.clips_from_run }}
+        run: |
+          case "$RUN" in *[!0-9]*) echo "::error::clips_from_run must be a run id"; exit 1;; esac
+          d="$HOME/channelkit-runs/render3d/$RUN"
+          if [ -d "$d" ]; then cp -R "$d"/. . && echo "found=yes" >> "$GITHUB_OUTPUT"; else echo "found=no" >> "$GITHUB_OUTPUT"; fi
+      - name: Reuse the shots of an earlier run (from GitHub, if the runner had no copy)
+        if: inputs.clips_from_run != '' && steps.local.outputs.found != 'yes'
+        uses: actions/download-artifact@v4
+        with:
+          name: 3d-${{ inputs.video }}
+          run-id: ${{ inputs.clips_from_run }}
+          github-token: ${{ github.token }}
+          path: .
+      - name: Render on RunPod
+        if: inputs.clips_from_run == ''
+        run: python -m channelkit render3d "${{ inputs.video }}" --backend runpod ${{ inputs.preview && '--preview' || '' }}
+      - name: Save GPU spend ledger
+        if: always() && hashFiles(format('data/{0}/gpu.jsonl', inputs.brand)) != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/${{ inputs.brand || vars.BRAND }}/gpu.jsonl
+          key: gpu-ledger-${{ inputs.brand || vars.BRAND }}-${{ steps.month.outputs.m }}-${{ github.run_id }}
+      - uses: actions/setup-node@v4
+        if: inputs.final
+        with: {node-version: "22"}
+      - name: Build the whole Short and run QA (never publishes)
+        if: inputs.final
+        # the headless browser needs libnss3 and friends: if the runner lacks them, tools/browser_libs.sh
+        # unpacks them into a private folder (no root, nothing installed on the machine)
+        run: |
+          pip install --quiet imageio-ffmpeg
+          mkdir -p "$RUNNER_TEMP/bin" && ln -sf "$(python -c 'import imageio_ffmpeg as f; print(f.get_ffmpeg_exe())')" "$RUNNER_TEMP/bin/ffmpeg"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          (cd renderers/mascot-ar && npm install --no-audit --no-fund --silent)
+          eval "$(tools/browser_libs.sh renderers/mascot-ar "$RUNNER_TEMP/browser-libs")"
+          python -m channelkit ar "${{ inputs.video }}"
+          python -m channelkit ar "${{ inputs.video }}" --platform all
+          python -m channelkit qa "${{ inputs.video }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 3d-${{ inputs.video }}
+          path: |
+            videos/${{ inputs.brand || vars.BRAND }}/${{ inputs.video }}/render/3d/b*/clip.mp4
+            videos/${{ inputs.brand || vars.BRAND }}/${{ inputs.video }}/render/3d/b*/preview_*.png
+            videos/${{ inputs.brand || vars.BRAND }}/${{ inputs.video }}/render/3d/b*/report.json
+            videos/${{ inputs.brand || vars.BRAND }}/${{ inputs.video }}/render/gen/b*/clip.mp4
+            videos/${{ inputs.brand || vars.BRAND }}/${{ inputs.video }}/render/gen/b*/still.png
+            videos/${{ inputs.brand || vars.BRAND }}/${{ inputs.video }}/render/gen/b*/report.json
+            videos/${{ inputs.brand || vars.BRAND }}/${{ inputs.video }}/render/short*.mp4
+            videos/${{ inputs.brand || vars.BRAND }}/${{ inputs.video }}/qa.json
+            data/${{ inputs.brand || vars.BRAND }}/gpu.jsonl
+          if-no-files-found: warn
+          retention-days: 1   # founder 2026-12-18: keep GitHub's Actions storage small; the runner keeps its own copy
+      - name: Keep the shots on the runner's disk for a later reuse
+        if: always()
+        env:
+          V: videos/${{ inputs.brand || vars.BRAND }}/${{ inputs.video }}
+          D: data/${{ inputs.brand || vars.BRAND }}
+        run: |
+          d="$HOME/channelkit-runs/render3d/$GITHUB_RUN_ID"; mkdir -p "$d"
+          # same files as the artifact above, with their paths, so a reuse copies them straight back
+          find "$V/render/3d" "$V/render/gen" -path '*/b*/*' \( -name clip.mp4 -o -name 'preview_*.png' -o -name still.png -o -name report.json \) 2>/dev/null > "$RUNNER_TEMP/keep.txt" || true
+          ls "$V"/render/short*.mp4 "$V/qa.json" "$D/gpu.jsonl" 2>/dev/null >> "$RUNNER_TEMP/keep.txt" || true
+          if [ -s "$RUNNER_TEMP/keep.txt" ]; then tar -cf - -T "$RUNNER_TEMP/keep.txt" | tar -xf - -C "$d"; fi
+          # keep two weeks of runs on the disk
+          find "$HOME/channelkit-runs/render3d" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} + 2>/dev/null || true
