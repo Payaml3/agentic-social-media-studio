@@ -44,7 +44,7 @@ def test_sweep_deletes_only_our_leftover_pods(monkeypatch):
 
     def api(method, path, body=None):
         calls.append((method, path))
-        return [{"id": "a", "name": "odd-signal-3d-1"}, {"id": "b", "name": "someone-else"}] if method == "GET" else {}
+        return [{"id": "a", "name": "studio-3d-1"}, {"id": "b", "name": "someone-else"}] if method == "GET" else {}
     monkeypatch.setattr(runpod, "_api", api)
     assert runpod.sweep() == ["a"]
     assert ("DELETE", "/pods/a") in calls and ("DELETE", "/pods/b") not in calls
@@ -95,7 +95,7 @@ def test_ai_pods_keep_models_on_a_network_volume(monkeypatch):
         if path == "/pods":
             return {"id": "pod1"}
     monkeypatch.setattr(runpod, "_api", api)
-    o = {**runpod.opts("gen"), "volume": {"name": "odd-signal-models", "size_gb": 120}}
+    o = {**runpod.opts("gen"), "volume": {"name": "studio-models", "size_gb": 120}}
     pod = runpod.create_pod("tok", o)
     made = [b for m, p, b in calls if p == "/network-volumes" and m == "POST"][0]
     assert made["dataCenter"] == "US-Y" and made["size"] == o["volume"]["size_gb"]   # the first GPU counts most
@@ -111,11 +111,11 @@ def test_existing_volume_is_reused_and_a_full_data_center_falls_back(monkeypatch
     def api(method, path, body=None):
         if path == "/network-volumes":
             assert method == "GET"
-            return [{"id": "vol1", "name": "odd-signal-models", "dataCenterId": "US-Y"}]
+            return [{"id": "vol1", "name": "studio-models", "dataCenterId": "US-Y"}]
         if path == "/pods":
             if body.get("mounts"):
                 raise urllib.error.HTTPError(path, 500, "no capacity", {}, io.BytesIO(b"none"))
             return {"id": "pod2"}
     monkeypatch.setattr(runpod, "_api", api)
-    pod = runpod.create_pod("tok", {**runpod.opts("gen"), "volume": {"name": "odd-signal-models", "size_gb": 120}})
+    pod = runpod.create_pod("tok", {**runpod.opts("gen"), "volume": {"name": "studio-models", "size_gb": 120}})
     assert pod["id"] == "pod2"   # no GPU free next to the volume: a pod without it, models downloaded

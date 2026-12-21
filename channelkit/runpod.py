@@ -24,7 +24,7 @@ from .video import Video
 
 API = "https://api.runpod.io/v2"   # REST API v2 (v1 at rest.runpod.io no longer resolves)
 WORKER = Path(__file__).with_name("runpod_worker.py")
-UA = "odd-signal-render/1.0"   # the pod proxy (Cloudflare) refuses Python's default user agent with 403
+UA = "studio-render/1.0"   # the pod proxy (Cloudflare) refuses Python's default user agent with 403
 SYSTEM_LIBS = "gcc libc6-dev ffmpeg libxi6 libxkbcommon0 libsm6 libgl1 libxxf86vm1 libxfixes3 libxrender1 libegl1"
 
 
@@ -45,7 +45,7 @@ def pod_body(token: str, o: dict[str, Any] | None = None, gpu: str | None = None
     o = o or opts()
     start = (f"apt-get update -qq && apt-get install -y -qq {SYSTEM_LIBS} >/dev/null && "
              "echo $WORKER_B64 | base64 -d > /worker.py && python /worker.py")
-    body = {"name": f"odd-signal-3d-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}", "image": o["image"],
+    body = {"name": f"studio-3d-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}", "image": o["image"],
             "cloud": cloud or o["cloud"], "gpu": {"id": gpu or o["gpu"], "count": 1}, "disk": o.get("disk", 30), "ports": ["8000/http"],
             "args": json.dumps({"entrypoint": ["bash", "-c"], "cmd": [start]}),
             "env": {"JOB_TOKEN": token, "WORKER_B64": base64.b64encode(WORKER.read_bytes()).decode(),
@@ -63,12 +63,12 @@ def gpus(o: dict[str, Any] | None = None) -> list[str]:
 
 
 def sweep() -> list[str]:
-    """Delete leftover pods of ours (name odd-signal-*). Renders never overlap (the workflow's concurrency
+    """Delete leftover pods of ours (name studio-*). Renders never overlap (the workflow's concurrency
     group), so any such pod still alive when a run starts is an orphan, e.g. from a cancelled run."""
     gone = []
     pods = _api("GET", "/pods") or []
     for p in pods if isinstance(pods, list) else pods.get("pods", []):
-        if str(p.get("name", "")).startswith("odd-signal-"):
+        if str(p.get("name", "")).startswith("studio-"):
             _api("DELETE", f"/pods/{p['id']}"); gone.append(p["id"])
             print(f"deleted leftover pod {p['id']} ({p.get('name')})", flush=True)
     return gone

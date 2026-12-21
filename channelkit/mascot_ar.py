@@ -222,7 +222,7 @@ def narration_file(v: Video) -> Path:
     for a in v.read("assets.json", []) or []:
         if a.get("file", "").startswith("narration.") and a.get("url", "").startswith("https://"):
             import urllib.request
-            req = urllib.request.Request(a["url"], headers={"User-Agent": "odd-signal-render/1.0"})
+            req = urllib.request.Request(a["url"], headers={"User-Agent": "studio-render/1.0"})
             with urllib.request.urlopen(req, timeout=120) as r:
                 (v.dir / a["file"]).write_bytes(r.read())
             return v.dir / a["file"]

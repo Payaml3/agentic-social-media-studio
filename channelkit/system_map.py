@@ -104,7 +104,8 @@ INFRA = {
                   "reschedule.yml": "moves already-scheduled Shorts onto the current slots (tools/reschedule.py)"},
     "modules": {"__init__.py", "__main__.py", "cli.py", "config.py", "brands.py", "budget.py", "dashboard.py", "live.py",
                 "system_map.py", "modes.py",
-                "motion2d.py", "footage.py", "installer.py"}   # production modes; motion2d and footage are other brands' modes (not on the first brand's line),
+                "motion2d.py", "footage.py", "installer.py",
+                "guide.py", "shape.py"}   # production modes; motion2d and footage are other brands' modes (not on the first brand's line),
 }
 
 

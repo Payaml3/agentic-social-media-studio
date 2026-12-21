@@ -1,0 +1,199 @@
+# The setup guide's one data file: the questions about the owner's intention, every choice they can make (look,
+# presenter, voice, where 3D is filmed, script shape), and the rules that turn their answers into a recommendation.
+# channelkit/guide.py reads it; `python -m channelkit.guide` prints it in plain words. Edit this file, not the code,
+# to change a recommendation. Each rule says why, and `sources:` says where the advice comes from.
+#
+# Researched 2026-12-21. Most public short-form advice comes from tool vendors and is directional, not measured;
+# where it disagrees, the first brand's own numbers (lessons:) win, and each brand's own analytics win over both.
+
+version: 1
+
+intention:
+  # Asked first, one at a time, in plain words. The answers go to `python -m channelkit.guide recommend`.
+  - key: why
+    question: "Why are you making videos?"
+    choices:
+      audience: "Grow an audience and earn from views (ad revenue)"
+      sell: "Bring people to my product, service or shop"
+      teach: "Teach a skill or explain a subject I know"
+      personal: "Build my own name as an expert or creator"
+      fun: "For fun, or to test an idea"
+    default: audience
+  - key: topic
+    question: "What is the channel about, in one line?"
+    free_text: true
+  - key: audience
+    question: "Who is it for (age, where, what they care about)?"
+    free_text: true
+  - key: on_camera
+    question: "Do you want to be on camera?"
+    choices:
+      "no": "No, keep me off camera"
+      voice: "My voice is fine, but not my face"
+      hands: "My hands or my screen, not my face"
+      "yes": "Yes, my face is fine"
+    default: "no"
+  - key: time
+    question: "How much of your own time can you give each week?"
+    choices:
+      none: "None: the agents should do it all"
+      little: "About an hour (approvals, a recording now and then)"
+      some: "A few hours (I can film or record)"
+    default: none
+  - key: money
+    question: "How much can you spend a month, beyond your AI assistant?"
+    choices:
+      zero: "Nothing"
+      low: "Up to about 30 USD"
+      more: "More than that"
+    default: zero
+  - key: reference
+    question: "Is there a channel whose style you like? (optional)"
+    free_text: true
+
+presenters:
+  # Who (or what) the viewer sees. No realistic AI avatar: the first brand's rule is no realistic synthetic people,
+  # it needs disclosure on YouTube, and research on short ads finds viewers trust a real presenter more.
+  faceless:
+    label: "Nobody on screen: visuals, text and a voice"
+    mascot: none
+    modes: [motion2d, cards, film3d]
+  cartoon_2d:
+    label: "A 2D cartoon host (your own character)"
+    mascot: 2d
+    modes: [ar, motion2d]
+    needs: "A character sheet: three poses as PNGs (the assistant can help you make them)"
+  cartoon_3d:
+    label: "A 3D cartoon host (your own character)"
+    mascot: 3d
+    modes: [film3d]
+    needs: "A 3D character and a filming machine (your Mac, or a rented GPU)"
+  own_face:
+    label: "You, on camera"
+    mascot: none
+    modes: [footage_edit]
+    needs: "You film short clips on your phone; the agents cut, caption and publish them"
+  hands_screen:
+    label: "Your hands or your screen, no face"
+    mascot: none
+    modes: [footage_edit, motion2d]
+    needs: "You record your hands or screen; the agents edit around it"
+
+looks:
+  # How the videos are made (production.mode). Cost is per video, beyond your AI assistant.
+  motion2d:
+    label: "2D motion graphics: moving text, icons, diagrams"
+    machine: github
+    cost: free
+    best_for: "facts, explainers, lists, news, how-it-works"
+  cards:
+    label: "Photos and stock clips with motion and text"
+    machine: github
+    cost: free
+    best_for: "stories, history, places, top-5s"
+  ar:
+    label: "Your 2D cartoon host over real shots"
+    machine: github
+    cost: free
+    best_for: "a recognisable host that explains things in the real world"
+  film3d:
+    label: "3D explainer animation"
+    machine: mac_or_gpu
+    cost: "free on your own Mac; about 0.3 to 1 USD a video on a rented GPU"
+    best_for: "how things work inside, science, space, machines; looks most premium"
+  footage_edit:
+    label: "Your own footage, edited for you"
+    machine: github
+    cost: free
+    best_for: "personal brand, tutorials, behind the scenes, products"
+
+voices:
+  # Free Piper voices whose licence allows commercial use (checked 2026-12-21 on each voice's MODEL_CARD; we
+  # skipped popular voices licensed non-commercial, such as en_GB-alan, en_US-ryan, en_US-lessac and en_US-hfc_*).
+  # sample: the official 5 to 10 second sample. `python -m channelkit.guide get-voice <id>` downloads one.
+  free:
+    en_GB-cori-high: {label: "Cori: British woman, clear and calm", licence: public domain}
+    en_GB-northern_english_male-medium: {label: "Northern English man, warm", licence: CC-BY-SA 4.0}
+    en_GB-alba-medium: {label: "Alba: Scottish woman, bright", licence: CC-BY 4.0}
+    en_US-joe-medium: {label: "Joe: American man, friendly", licence: CC0}
+    en_US-kristin-medium: {label: "Kristin: American woman, warm storyteller", licence: public domain}
+    en_US-bryce-medium: {label: "Bryce: American man, young and upbeat", licence: public domain}
+    en_US-norman-medium: {label: "Norman: American man, deep narrator", licence: public domain}
+    en_US-ljspeech-high: {label: "Linda: American woman, neutral newsreader", licence: public domain}
+  default: en_GB-cori-high
+  sample_url: "https://huggingface.co/rhasspy/piper-voices/resolve/main/{path}/samples/speaker_0.mp3"
+  model_url: "https://huggingface.co/rhasspy/piper-voices/resolve/main/{path}/{id}.onnx"
+  other:
+    clone: "Your voice, cloned from a 30 to 60 second recording (free, made on a Mac)"
+    record: "You record each script yourself (free; you get the script, you send back the audio)"
+    google: "Google voices (1 million characters a month free, needs a Google key)"
+
+film:
+  # Where 3D films are made. 2D looks always render free on GitHub.
+  github: "GitHub's free machines (every 2D look)"
+  mac: "Your own Mac (Apple silicon), free; it must be on when films are made"
+  gpu: "A rented GPU on RunPod, a few cents to about a dollar a video, never past your monthly cap"
+  gpu_cap_default: 30        # USD a month
+
+script_presets:
+  # Script shape rules a brand starts with (script_rules: in its config.yaml). `explainer` is the first brand's
+  # proven format; every value can be changed later in config.yaml.
+  explainer:
+    label: "Explainer Short: about 35 s, answer early, loops back to the start"
+    rules: {}
+  story:
+    label: "Story Short: one person's story, 30 to 45 s"
+    rules: {words: [80, 125], answer_by_words: 45, you_opener: false, contradiction_or_shock: false}
+  tutorial:
+    label: "How-to Short: steps, 30 to 60 s, no loop"
+    rules: {words: [80, 160], answer_by_words: 25, loop: false, you_opener: false, contradiction_or_shock: false,
+            person_story: false}
+  free:
+    label: "No script rules (your own footage, or you write freely)"
+    rules: {enabled: false}
+
+recommend:
+  # Rules are read top to bottom. Each one whose `when` matches fills the fields it sets that no earlier rule set.
+  # `when` matches an answer key to one value or a list. The last rule has no `when`: the defaults.
+  - when: {on_camera: "yes", time: [little, some]}
+    set: {presenter: own_face, look: footage_edit, voice: own, script: free}
+    why: "You're happy on camera and have time to film: a real face builds trust fastest, which matters most when you sell or build your name."
+  - when: {on_camera: hands, time: [little, some]}
+    set: {presenter: hands_screen, look: footage_edit, voice: own, script: tutorial}
+    why: "Hands or a screen show the skill itself; viewers learn by watching, and you never need to show your face."
+  - when: {why: teach}
+    set: {script: tutorial}
+    why: "Teaching works best as short steps with the result shown first, so there is no loop and the answer comes early."
+  - when: {why: [sell, personal], on_camera: voice}
+    set: {voice: clone}
+    why: "Your own voice (cloned, so you don't record every video) keeps the channel yours, which matters when you sell or build your name."
+  - when: {money: [low, more], why: [audience, fun]}
+    set: {presenter: faceless, look: film3d, film: gpu}
+    why: "3D explainers look premium and are hard to copy, which helps them stand out and stay clear of YouTube's mass-produced content rule; a rented GPU costs cents a video under your cap."
+  - when: {why: [audience, fun]}
+    set: {presenter: faceless, look: motion2d, script: explainer}
+    why: "Faceless 2D explainers cost nothing to make and run with no time from you; the first brand's format (a strong first line, the answer early, a loop) is the default."
+  - when: {why: sell}
+    set: {presenter: faceless, look: cards, script: story}
+    why: "Short customer-style stories with real photos and clips show what you sell without a hard pitch."
+  - set: {presenter: faceless, look: motion2d, voice: free, film: github, script: explainer}
+    why: "The safest start: free, no camera, no time from you. You can change any of it later in config.yaml."
+
+lessons:
+  # From the first brand on this engine (about 30 Shorts by December 2026).
+  - "Say the surprising claim in the first 1.5 s; the first beat is 6 words or fewer."
+  - "Give the answer within about 12 s (35 words), then add one twist from a real person's story."
+  - "A headline of 2 to 6 words at the top of the frame, one key word in colour, lifted views."
+  - "End on a line that leads back into the first: the Short loops, and replays count as views."
+  - "Make every video clearly different (a new story, a new scene); same-template videos risk YouTube's inauthentic content rule."
+  - "Free voices and 2D looks were good enough to start; spend only once a format has proven itself."
+
+sources:
+  - {url: "https://support.google.com/youtube/answer/1311392", says: "YouTube's inauthentic (mass-produced, repetitive) content rule: videos must clearly differ from one another"}
+  - {url: "https://techcrunch.com/2025/07/09/youtube-prepares-crackdown-on-mass-produced-and-repetitive-videos-as-concern-over-ai-slop-grows", says: "The July 2025 update, and that faceless channels are not banned as such"}
+  - {url: "https://vidiq.com/blog/post/youtube-shorts-algorithm/", says: "Since March 2025 every start or replay of a Short counts as a view; engaged views drive reach"}
+  - {url: "https://opus.pro/blog/ideal-youtube-shorts-length-format-retention", says: "Length by niche: educational Shorts can run 35 to 45 s with a clear payoff (vendor data)"}
+  - {url: "https://fluxnote.io/guides/faceless-youtube-shorts-strategy-2026", says: "Faceless hooks should land in about 1.5 s (vendor guide)"}
+  - {url: "https://www.mdpi.com/2076-328x/16/2/240", says: "Experiments (N = 1,425): viewers rate a human presenter above captions-only and AI-avatar short videos"}
+  - {url: "https://www.kapwing.com/resources/short-form-video-statistics-tiktok-reels-and-shorts-by-the-numbers-in-2026/", says: "Platform limits and length benchmarks for TikTok, Reels and Shorts"}
+  - {url: "https://huggingface.co/rhasspy/piper-voices", says: "The free Piper voices, each with a licence on its model card"}

@@ -17,8 +17,9 @@ assistant that can run commands) and it sets everything up, asking you simple qu
 
 1. **Use this template** on GitHub (or clone it) to make your brand's repo. Keep it private.
 2. `pip install -e .[dev]` and install FFmpeg.
-3. `python -m channelkit init --own-repo` asks for the name, niche, audience, how videos are made, mascot, voice,
-   platforms and budget. Then it writes `brands/<your-slug>/` and makes that brand the default.
+3. `python -m channelkit.guide recommend` turns your intention (why, topic, camera, time, budget) into a
+   suggested setup; `python -m channelkit init --own-repo` takes those choices (who is on screen, look, voice,
+   filming machine, script shape), writes `brands/<your-slug>/` and makes that brand the default.
 4. Follow [docs/new-brand.md](docs/new-brand.md): fill in the brand guide, add secrets, choose a filming machine,
    make one sample video, then turn the workflows on.
 

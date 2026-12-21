@@ -27,12 +27,15 @@ ask me one question at a time.
 
 1. Clone the repo, install Python 3.10+, FFmpeg and the project (pip install -e .[dev]), and run the tests.
 2. Read INSTALL.md, README.md and docs/new-brand.md. Follow docs/new-brand.md from top to bottom.
-3. Ask me what my channel is about, who it's for, how the videos should look and sound, which platforms to
-   post on and my monthly budget. Then run `python -m channelkit init --own-repo` with my answers.
+3. Ask me the questions from `python -m channelkit.guide questions` (why I make videos, my topic and audience,
+   whether I want to be on camera, my time and budget, a channel I like). Run `python -m channelkit.guide
+   recommend` with my answers and explain the pick simply. Show me the other choices (`guide choices`), play me
+   voice samples (`guide voices`), and let me change anything. If I pick 3D, ask whether I film on my own Mac or
+   a rented GPU, and my monthly cap. Then run `python -m channelkit init --own-repo` with my choices.
 4. Write brands/<slug>/brand.md and voice.md from my answers and show them to me in plain words.
 5. Walk me through connecting each platform (docs/new-brand.md, Secrets) one at a time. Secrets go only into
    GitHub's repository secrets, never into a file or this chat.
-6. Make one sample video and show it to me. Change nothing about publishing until I say I like it.
+6. Make one sample video (new, script, voice, render, qa) and show it to me. Change nothing about publishing until I say I like it.
 7. Commit and push. Tell me the one switch left (the STUDIO_LIVE variable) and what happens when I turn it on.
 ```
 
@@ -58,9 +61,18 @@ Until `STUDIO_LIVE` is `true`, nothing runs on its own and nothing is posted.
 - **Get improvements:** every Monday a pull request called "Engine upgrade" appears. Ask your assistant to check
   it, then merge it.
 
+## What you can choose
+
+- **Who is on screen:** nobody (faceless), your own 2D or 3D cartoon host, you, or just your hands or screen.
+- **The look:** 2D motion graphics, photos and clips with motion, a cartoon host over real shots, 3D explainer
+  animation, or your own footage edited for you.
+- **The voice:** one of eight free voices (you hear samples first), your own voice cloned, or you record it.
+- **The script shape:** a proven 35-second explainer, a story, a how-to, or free.
+
+The assistant recommends a mix from your answers, using current short-video best practice, and you decide.
+
 ## Filming
 
-Simple videos (motion graphics, text cards, your own footage) are made free on GitHub. 3D films need a stronger
-machine: a Mac you own, or a rented GPU that costs a few dollars a video, with a monthly cap you set. Your
-assistant can set up either one (docs/new-brand.md, step 3). Each brand uses its own machine, so brands never wait
-for each other.
+Everything but 3D is made free on GitHub. 3D films need a stronger machine: a Mac you own (free), or a rented GPU
+that costs a few cents to about a dollar a video, never past the monthly cap you set (docs/new-brand.md, step 3).
+Each brand uses its own machine, so brands never wait for each other.

@@ -1,0 +1,108 @@
+"""Script rules per brand: what QA asks of a Short's script, read from the brand's config.yaml (`script_rules:`).
+
+Every rule defaults to the first brand's proven format (about 35 s, the answer early, a loop, a "you" opener that
+contradicts or shocks, a headline, one person's story). A brand loosens a rule, changes a number or switches a rule
+off; `enabled: false` switches the whole check off (footage brands often do).
+
+    script_rules:
+      enabled: true
+      words: [80, 105]            # spoken words in a Short (about 30-38 s at 165 a minute)
+      answer_by_words: 35         # the answer starts within this many words; null = off
+      loop: true                  # the last line leads back into the hook
+      hook_beat_words: 6          # the first beat's words, so the claim lands by 1.5 s; null = off
+      you_opener: true            # first line starts "If you / When you / Your / You've / You think"
+      contradiction_or_shock: true
+      no_stock_line: true         # no "Before you..., stop" line
+      headline: true              # a 2-6 word headline with one *key* word
+      headline_words: [2, 6]
+      person_story: true          # one named person or role and their event, not facts about "you"
+
+The check itself is engine-owned (tools/engine.py import replaces the brand repo's check_script_shape with a call
+here); the helpers it uses (opener_problems, headline_problems, the patterns) still come from policy.py.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from . import config
+
+DEFAULTS: dict[str, Any] = {
+    "enabled": True, "words": [80, 105], "answer_by_words": 35, "loop": True, "hook_beat_words": 6,
+    "you_opener": True, "contradiction_or_shock": True, "no_stock_line": True, "headline": True,
+    "headline_words": [2, 6], "person_story": True,
+}
+
+
+def rules(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The brand's script rules: its `script_rules:` over the defaults."""
+    try:
+        cfg = cfg if cfg is not None else config.load()
+    except Exception:  # noqa: BLE001 - no brand selected (a bare test): the defaults
+        cfg = {}
+    got = cfg.get("script_rules") if isinstance(cfg.get("script_rules"), dict) else {}
+    return {**DEFAULTS, **{k: v for k, v in got.items() if k in DEFAULTS}}
+
+
+def _pair(v: Any, default: list[int]) -> tuple[int, int]:
+    return (int(v[0]), int(v[1])) if isinstance(v, (list, tuple)) and len(v) == 2 else tuple(default)  # type: ignore
+
+
+def check(v: Any) -> dict[str, Any]:
+    from . import policy as p
+
+    name = "script shape (the brand's script rules)"
+    r = rules()
+    if not r["enabled"]:
+        return {"name": name, "ok": True, "detail": "off for this brand (script_rules.enabled)"}
+    if v.kind != "short" or str(v.created)[:10] < p.SHAPE_FROM or not (v.dir / "script.json").exists():
+        return {"name": name, "ok": True, "detail": "not applicable"}
+    script = v.read("script.json", {}) or {}
+    beats = [b.get("text", "") for b in script.get("beats", [])]
+    words = [len(p._words(t)) for t in beats]
+    problems: list[str] = []
+    lo, hi = _pair(r["words"], DEFAULTS["words"])
+    if not lo <= sum(words) <= hi:
+        problems.append(f"{sum(words)} words (need {lo}-{hi})")
+    a = script.get("answer_beat")
+    if r["answer_by_words"] is not None:
+        if not isinstance(a, int) or not 0 <= a < len(beats):
+            problems.append("no answer_beat in script.json")
+        elif sum(words[:a]) > int(r["answer_by_words"]):
+            problems.append(f"the answer starts after {sum(words[:a])} words (need {r['answer_by_words']} or fewer)")
+    if r["loop"] and script.get("loop") is not True:
+        problems.append("loop is not true: the last line must lead back into the hook")
+    new_enough = str(v.created)[:10] >= p.OPENER_FROM
+    if r["hook_beat_words"] is not None and str(v.created)[:10] >= p.HOOK_FROM and words \
+            and words[0] > int(r["hook_beat_words"]):
+        problems.append(f"the first beat has {words[0]} words (need {r['hook_beat_words']} or fewer, ending on the"
+                        " claim word, so the claim is spoken by 1.5 s)")
+    if new_enough and beats:
+        if r["you_opener"]:
+            try:
+                title = (v.read("video.json", {}) or {}).get("title")
+            except (OSError, ValueError):
+                title = None
+            problems += p.opener_problems(beats[0], title)
+        first = beats[0].replace("\u2019", "'")
+        if r["contradiction_or_shock"] and not p.CONTRADICTION.search(first) and not p.SHOCK.search(first):
+            problems.append("the first line is neither a contradiction nor a shock: deny what the viewer expects"
+                            " (\"Your foot never actually falls asleep.\") or open on a gross or extreme fact"
+                            " (\"Your hiccups can last 68 years.\") in the first second")
+    if new_enough and r["no_stock_line"]:
+        problems += [f'beat {i} uses the stock "Before you..., stop" line: put a twist from the story there instead'
+                     for i, t in enumerate(beats) if p.STOCK_LINE.search(t)]
+    if str(v.created)[:10] >= p.HEADLINE_FROM:
+        if r["headline"]:
+            old = p.HEADLINE_WORDS
+            p.HEADLINE_WORDS = _pair(r["headline_words"], DEFAULTS["headline_words"])
+            try:
+                problems += p.headline_problems(script.get("headline"))
+                problems += [f"beat {i} {m}" for i, b in enumerate(script.get("beats", []))
+                             if "headline" in b for m in p.headline_problems(b.get("headline"))]
+            finally:
+                p.HEADLINE_WORDS = old
+        person = str(script.get("person") or "").strip()
+        if r["person_story"] and (not person or person.lower() in ("you", "your")):
+            problems.append("no `person` in script.json: tell one specific person's story (a name or role, and the"
+                            " event), not facts about \"you\"")
+    return {"name": name, "ok": not problems, "detail": "; ".join(problems) or f"{sum(words)} words, answer at beat {a}, loops"}

@@ -308,51 +308,9 @@ def headline_problems(text: object) -> list[str]:
 
 
 def check_script_shape(v: Video) -> dict[str, Any]:
-    """A new Short's script: its length, `answer_beat` (index of the beat that starts the answer) early enough,
-    and `loop: true` with a last line that leads back into the first."""
-    name = "script shape (35 s, early answer, loop)"
-    if v.kind != "short" or str(v.created)[:10] < SHAPE_FROM or not (v.dir / "script.json").exists():
-        return {"name": name, "ok": True, "detail": "not applicable"}
-    script = v.read("script.json", {}) or {}
-    beats = [b.get("text", "") for b in script.get("beats", [])]
-    words = [len(_words(t)) for t in beats]
-    problems = []
-    if not SHAPE_WORDS[0] <= sum(words) <= SHAPE_WORDS[1]:
-        problems.append(f"{sum(words)} words (need {SHAPE_WORDS[0]}-{SHAPE_WORDS[1]})")
-    a = script.get("answer_beat")
-    if not isinstance(a, int) or not 0 <= a < len(beats):
-        problems.append("no answer_beat in script.json")
-    elif sum(words[:a]) > ANSWER_BY_WORDS:
-        problems.append(f"the answer starts after {sum(words[:a])} words (need {ANSWER_BY_WORDS} or fewer)")
-    if script.get("loop") is not True:
-        problems.append("loop is not true: the last line must lead back into the hook")
-    if str(v.created)[:10] >= HOOK_FROM and words and words[0] > HOOK_BEAT_WORDS:
-        problems.append(f"the first beat has {words[0]} words (need {HOOK_BEAT_WORDS} or fewer, ending on the claim word,"
-                        " so the claim is spoken by 1.5 s)")
-    if str(v.created)[:10] >= OPENER_FROM and beats:
-        try:
-            title = (v.read("video.json", {}) or {}).get("title")
-        except (OSError, ValueError):
-            title = None
-        problems += opener_problems(beats[0], title)
-        first = beats[0].replace("\u2019", "'")
-        if not CONTRADICTION.search(first) and not SHOCK.search(first):
-            problems.append("the first line is neither a contradiction nor a shock: deny what the viewer expects (\"Your"
-                            " foot never actually falls asleep.\") or open on a gross or extreme fact (\"Your hiccups can"
-                            " last 68 years.\") in the first second")
-    if str(v.created)[:10] >= OPENER_FROM:
-        problems += [f'beat {i} uses the stock "Before you..., stop" line: put a twist from the story there instead'
-                     for i, t in enumerate(beats) if STOCK_LINE.search(t)]
-    if str(v.created)[:10] >= HEADLINE_FROM:
-        problems += headline_problems(script.get("headline"))
-        problems += [f"beat {i} {m}" for i, b in enumerate(script.get("beats", []))
-                     if "headline" in b for m in headline_problems(b.get("headline"))]
-        person = str(script.get("person") or "").strip()
-        if not person or person.lower() in ("you", "your"):
-            problems.append("no `person` in script.json: tell one specific person's story (a name or role, and the"
-                            " event), not facts about \"you\"")
-    return {"name": name, "ok": not problems,
-            "detail": "; ".join(problems) or f"{sum(words)} words, answer at beat {a}, loops"}
+    """A new Short's script against the brand's script rules (config.yaml script_rules:, channelkit/shape.py)."""
+    from . import shape
+    return shape.check(v)
 
 
 def qa(v: Video, day: datetime | None = None) -> dict[str, Any]:

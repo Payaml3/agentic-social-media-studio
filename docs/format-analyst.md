@@ -3,7 +3,7 @@
 The founder's ask (2026-12-16): an agent that checks the best faceless science Shorts channels **every day**, pulls
 out concrete format and execution lessons (hook, pacing, visuals, voice, captions, titles, structure) and puts them
 into our pipeline by itself, with a short daily summary on the channel dashboard. The template is the manual gap
-analysis of 2026-12-16 (Zack D. Films comparison, `/mnt/project-files/odd-signal/zack-gap/`).
+analysis of 2026-12-16 (a comparison with a leading channel in the format).
 
 Role: `format-analyst`. One ticket a day, opened by the autopilot (`python tools/format_watch.py ensure`).
 

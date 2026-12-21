@@ -57,7 +57,7 @@ def _settings() -> dict[str, Any]:
                        "usd_per_hour": 1.11, "disk": 150, "max_minutes_per_job": 90,
                        # founder said yes to a storage volume on 2026-12-11 (about 7 USD a month; 120 GB = 8.40 USD, as the
                        # three models take about 97 GB), switched on once the first full AI Short is judged good:
-                       # "volume": {"name": "odd-signal-models", "size_gb": 120},
+                       # "volume": {"name": "studio-models", "size_gb": 120},
                        },
             **((config.load().get("production", {}) or {}).get("genvideo", {}) or {})}
 

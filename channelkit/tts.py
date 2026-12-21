@@ -42,13 +42,17 @@ def elevenlabs(text: str, out: Path, voice_id: str, model: str = "eleven_multili
 
 
 def piper(text: str, out: Path, voice_model: str) -> Path:
-    """Local, free. voice_model: path to a Piper .onnx voice (for example en_GB-alan-medium.onnx)."""
+    """Local, free. voice_model: path to a Piper .onnx voice (for example en_GB-cori-high.onnx)."""
     exe = shutil.which("piper")
     if not exe:
         raise TTSError("piper is not installed: pip install piper-tts")
     model = Path(voice_model)
     if not model.is_absolute():
         model = config.brand_dir() / model
+    if not model.exists() and model.parent.name == "voices":   # a free voice from the setup guide: fetch it once
+        from . import guide
+        if model.stem in guide.load()["voices"]["free"]:
+            guide.get_voice(model.stem, model.parent)
     if not model.exists():
         raise TTSError(f"Piper voice not found: {model} (python -m piper.download_voices <voice>)")
     out = out.with_suffix(".wav")
@@ -91,6 +95,9 @@ def narrate(text: str, out: Path) -> Path:
     if provider == "clone":
         raise TTSError("the cloned voice is made on the Mac render box: run `python -m channelkit voice <id>` there "
                        "(the explainer3d workflow does it before the film)")
+    if provider == "record":
+        raise TTSError("this brand records its own voice: record the script and save it as narration.mp3 (or .wav) "
+                       "in the video's folder")
     if provider == "piper":
         return piper(text, out, voice)
     if provider == "google":

@@ -1,0 +1,40 @@
+from channelkit import config, policy, shape
+
+
+def test_defaults_are_the_first_brands_values():
+    d = shape.DEFAULTS
+    assert tuple(d["words"]) == policy.SHAPE_WORDS and d["answer_by_words"] == policy.ANSWER_BY_WORDS
+    assert d["hook_beat_words"] == policy.HOOK_BEAT_WORDS and tuple(d["headline_words"]) == policy.HEADLINE_WORDS
+
+
+def test_brand_values_win_and_unknown_keys_are_ignored():
+    r = shape.rules({"script_rules": {"words": [60, 200], "loop": False, "typo": 1}})
+    assert r["words"] == [60, 200] and r["loop"] is False and "typo" not in r and r["headline"] is True
+    assert shape.rules({}) == shape.DEFAULTS and shape.rules({"script_rules": "nonsense"}) == shape.DEFAULTS
+
+
+class _V:
+    kind, created = "short", "2026-12-20"
+
+    def __init__(self, tmp, script):
+        import json
+        self.dir = tmp
+        (tmp / "script.json").write_text(json.dumps(script))
+        self._s = script
+
+    def read(self, name, default=None):
+        return self._s if name == "script.json" else default
+
+
+def test_a_brand_can_loosen_or_switch_off_the_check(tmp_path, monkeypatch):
+    v = _V(tmp_path, {"beats": [{"text": "Step one: open the lid."}] * 3, "answer_beat": 0, "loop": False})
+    assert not policy.check_script_shape(v)["ok"]
+    monkeypatch.setattr(config, "load", lambda *a, **k: {"script_rules": {"enabled": False}})
+    r = policy.check_script_shape(v)
+    assert r["ok"] and "off for this brand" in r["detail"]
+    loose = {k: False for k in ("loop", "you_opener", "contradiction_or_shock", "no_stock_line", "headline",
+                                "person_story")}
+    monkeypatch.setattr(config, "load", lambda *a, **k: {"script_rules": {**loose, "words": [10, 20],
+                                                                          "hook_beat_words": None}})
+    assert policy.check_script_shape(v)["ok"], policy.check_script_shape(v)["detail"]
+    assert policy.HEADLINE_WORDS == tuple(shape.DEFAULTS["headline_words"])

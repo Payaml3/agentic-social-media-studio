@@ -1,6 +1,6 @@
 {
   "about": "What the engine is. `python tools/engine.py upgrade` replaces exactly these paths in a brand repo with the latest copy from `upstream`, and never touches anything else (your brand folder, founder/, videos/, data/). `python tools/engine.py import --from <brand repo>` is for the engine's maintainers: it brings improvements made in a brand repo back here, without that brand's files.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "upstream": "Payaml3/agentic-social-media-studio",
   "engine": [
     "channelkit/",
@@ -69,7 +69,14 @@
       "founder/team.md",
       "founder/heartbeats.json",
       "CHANGELOG.md",
-      ".github/workflows/engine-release.yml"
+      ".github/workflows/engine-release.yml",
+      "channelkit/shape.py",
+      "channelkit/guide.py",
+      "channelkit/setup_guide.yaml",
+      "channelkit/installer.py",
+      "tests/test_installer.py",
+      "tests/test_guide.py",
+      "tests/test_shape.py"
     ],
     "exclude": [
       "docs/multi-brand-plan.md",
@@ -395,6 +402,98 @@
         "python -m pip install --quiet pytest pyyaml\n",
         [
           ".github/workflows/governance.yml"
+        ]
+      ],
+      [
+        "(?s)(def check_script_shape\\(v: Video\\) -> dict\\[str, Any\\]:\\n).*?(\\n\\n\\ndef qa\\()",
+        "\\1    \"\"\"A new Short's script against the brand's script rules (config.yaml script_rules:, channelkit/shape.py).\"\"\"\n    from . import shape\n    return shape.check(v)\\2",
+        [
+          "channelkit/policy.py"
+        ]
+      ],
+      [
+        "\"shorts\", \"credits-cap\", \"accent\", \"bg\"\\):",
+        "\"shorts\", \"credits-cap\", \"accent\", \"bg\", \"presenter\", \"film\", \"gpu-cap\", \"script\"):",
+        [
+          "channelkit/cli.py"
+        ]
+      ],
+      [
+        "\"mascot\", \"voice\", \"platforms\", \"shorts\", \"credits_cap\", \"accent\", \"bg\"\\)\\}",
+        "\"mascot\", \"voice\", \"platforms\", \"shorts\", \"credits_cap\", \"accent\", \"bg\",\n                                                 \"presenter\", \"film\", \"gpu_cap\", \"script\")}",
+        [
+          "channelkit/cli.py"
+        ]
+      ],
+      [
+        "help=\"narrate the script in the brand\\'s cloned voice \\(Chatterbox; run on the Mac\\)\"",
+        "help=\"narrate the script in the brand's voice (a free voice anywhere; a cloned voice on the Mac)\"",
+        [
+          "channelkit/cli.py"
+        ]
+      ],
+      [
+        "(?m)^    elif args\\.cmd == \"voice\":\\n",
+        "    elif args.cmd == \"voice\" and config.load()[\"production\"].get(\"tts_provider\") != \"clone\":\n        from . import tts\n        v = Video.load(args.id)\n        texts = [b[\"text\"] for b in json.loads((v.dir / \"script.json\").read_text())[\"beats\"]]\n        try:\n            print(tts.narrate(\" \".join(texts), v.dir / \"narration.mp3\"))\n        except tts.TTSError as e:\n            print(\"NO VOICE:\", e)\n            return 1\n    elif args.cmd == \"voice\":\n",
+        [
+          "channelkit/cli.py"
+        ]
+      ],
+      [
+        "(?m)^    if provider == \"piper\":\\n        return piper\\(text, out, voice\\)\\n",
+        "    if provider == \"record\":\n        raise TTSError(\"this brand records its own voice: record the script and save it as narration.mp3 (or .wav) \"\n                       \"in the video's folder\")\n    if provider == \"piper\":\n        return piper(text, out, voice)\n",
+        [
+          "channelkit/tts.py"
+        ]
+      ],
+      [
+        "(?m)^    if not model\\.exists\\(\\):\\n        raise TTSError\\(f\"Piper voice not found",
+        "    if not model.exists() and model.parent.name == \"voices\":   # a free voice from the setup guide: fetch it once\n        from . import guide\n        if model.stem in guide.load()[\"voices\"][\"free\"]:\n            guide.get_voice(model.stem, model.parent)\n    if not model.exists():\n        raise TTSError(f\"Piper voice not found",
+        [
+          "channelkit/tts.py"
+        ]
+      ],
+      [
+        "en_GB-alan-medium",
+        "en_GB-cori-high"
+      ],
+      [
+        "  # Other brands never render on the Mac: film3d uses a rented GPU \\(render3d\\.backend: runpod\\)\\.\\n",
+        "  # film3d renders on the brand's own Mac (brands/MAC, the FILM_MACHINE variable) or a rented GPU (render3d.backend:\n  # runpod, never past render3d.runpod.monthly_usd_cap). `python -m channelkit init --film mac|gpu` sets it up.\n",
+        [
+          "brands/_template/config.yaml"
+        ]
+      ],
+      [
+        "(?m)^# Money\\.",
+        "# What QA asks of a Short's script (channelkit/shape.py). Every rule defaults to the first brand's proven format;\n# change a number, switch a rule off, or set enabled: false. `init --script explainer|story|tutorial|free` sets it.\nscript_rules:\n  enabled: true\n\n# Money.",
+        [
+          "brands/_template/config.yaml"
+        ]
+      ],
+      [
+        "odd-signal-",
+        "studio-"
+      ],
+      [
+        " \\(Zack D\\. Films comparison, `/mnt/project-files/odd-signal/zack-gap/`\\)",
+        " (a comparison with a leading channel in the format)",
+        [
+          "docs/format-analyst.md"
+        ]
+      ],
+      [
+        "help=\"fresh repo from the template: make it the default brand, empty brands/MAC\"",
+        "help=\"fresh repo from the template: make it the default brand; brands/MAC lists it only with --film mac\"",
+        [
+          "channelkit/cli.py"
+        ]
+      ],
+      [
+        "\"motion2d\\.py\", \"footage\\.py\", \"installer\\.py\"\\}",
+        "\"motion2d.py\", \"footage.py\", \"installer.py\",\n                \"guide.py\", \"shape.py\"}",
+        [
+          "channelkit/system_map.py"
         ]
       ]
     ],

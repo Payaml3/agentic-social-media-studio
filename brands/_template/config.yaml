@@ -53,17 +53,23 @@ policy:
 
 production:
   # How videos are made (python -m channelkit modes): film3d | ar | cards; planned: motion2d, footage_edit.
-  # Other brands never render on the Mac: film3d uses a rented GPU (render3d.backend: runpod).
+  # film3d renders on the brand's own Mac (brands/MAC, the FILM_MACHINE variable) or a rented GPU (render3d.backend:
+  # runpod, never past render3d.runpod.monthly_usd_cap). `python -m channelkit init --film mac|gpu` sets it up.
   mode: cards
   long_minutes: [8, 12]
   short_seconds: [30, 60]
   words_per_minute: 150
   # Cheapest first: piper (free, offline) > google (1M chars/month free, GOOGLE_TTS_API_KEY) > higgsfield (credits) > elevenlabs
   tts_provider: piper
-  tts_voice_id: voices/en_GB-alan-medium.onnx   # Piper voice, downloaded by setup (not committed); for google e.g. en-GB-Neural2-B
+  tts_voice_id: voices/en_GB-cori-high.onnx   # Piper voice, downloaded by setup (not committed); for google e.g. en-GB-Neural2-B
   # Visuals, cheapest first. Paid AI clips only when nothing free shows the idea, and never past budget.higgsfield caps.
   visuals_order: [mascot_stills, stock_footage, text_cards, ai_clip]
   stock_sources: [pexels, pixabay]   # free; PEXELS_API_KEY / PIXABAY_API_KEY
+
+# What QA asks of a Short's script (channelkit/shape.py). Every rule defaults to the first brand's proven format;
+# change a number, switch a rule off, or set enabled: false. `init --script explainer|story|tutorial|free` sets it.
+script_rules:
+  enabled: true
 
 # Money. "lean" is the no-income setup: every cap here is a hard limit in code (channelkit/budget.py, QA and
 # the visuals agent refuse to go past it). Raise it only through a pull request once the channel earns.

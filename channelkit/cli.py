@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     lg.add_argument("action", choices=["next", "prepare", "assemble", "check"])
     lg.add_argument("id"); lg.add_argument("chapter", nargs="?", type=int)
     lg.add_argument("--work", required=True, help="the Mac's film folder ($E3D_WORK)")
-    vc = sub.add_parser("voice", help="narrate the script in the brand's cloned voice (Chatterbox; run on the Mac)")
+    vc = sub.add_parser("voice", help="narrate the script in the brand's voice (a free voice anywhere; a cloned voice on the Mac)")
     vc.add_argument("id"); vc.add_argument("--force", action="store_true")
     wd = sub.add_parser("words", help="per-word timings of the narration (forced alignment), as JSON")
     wd.add_argument("id"); wd.add_argument("--out")
@@ -198,10 +198,10 @@ def main(argv: list[str] | None = None) -> int:
     nb.add_argument("--due", default="2027-12-31")
     it = sub.add_parser("init", help="set up a new brand: asks what it is and how it makes videos, then writes brands/<slug>")
     for k in ("slug", "name", "owner", "niche", "audience", "language", "mode", "style", "mascot", "voice", "platforms",
-              "shorts", "credits-cap", "accent", "bg"):
+              "shorts", "credits-cap", "accent", "bg", "presenter", "film", "gpu-cap", "script"):
         it.add_argument(f"--{k}")
     it.add_argument("--yes", action="store_true", help="use the defaults for anything not given")
-    it.add_argument("--own-repo", action="store_true", help="fresh repo from the template: make it the default brand, empty brands/MAC")
+    it.add_argument("--own-repo", action="store_true", help="fresh repo from the template: make it the default brand; brands/MAC lists it only with --film mac")
     sub.add_parser("brands", help="list the brands in this repo")
     ro = sub.add_parser("roles", help="propose this brand's agent roles to solo-to-scale")
     ro.add_argument("--live", action="store_true", help="open the hire requests on GitHub (default: preview only)")
@@ -218,7 +218,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "init":
         from . import installer
         given = {k: getattr(args, k) for k in ("slug", "name", "owner", "niche", "audience", "language", "mode", "style",
-                                                 "mascot", "voice", "platforms", "shorts", "credits_cap", "accent", "bg")}
+                                                 "mascot", "voice", "platforms", "shorts", "credits_cap", "accent", "bg",
+                                                 "presenter", "film", "gpu_cap", "script")}
         try:
             a = installer.ask(given, yes=args.yes)
             d = installer.install(a, own_repo=args.own_repo)
@@ -372,6 +373,15 @@ def main(argv: list[str] | None = None) -> int:
             res = longform.check(v)
             print(("PASS " if res["ok"] else "FAIL ") + res["detail"])
             return 0 if res["ok"] else 1
+    elif args.cmd == "voice" and config.load()["production"].get("tts_provider") != "clone":
+        from . import tts
+        v = Video.load(args.id)
+        texts = [b["text"] for b in json.loads((v.dir / "script.json").read_text())["beats"]]
+        try:
+            print(tts.narrate(" ".join(texts), v.dir / "narration.mp3"))
+        except tts.TTSError as e:
+            print("NO VOICE:", e)
+            return 1
     elif args.cmd == "voice":
         from . import voiceclone
         v = Video.load(args.id)

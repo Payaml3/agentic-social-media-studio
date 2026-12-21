@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "data" / "cache" / "3d"
 API = "https://api.polyhaven.com"
-_op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor()); _op.addheaders = [("User-Agent", "Mozilla/5.0 (odd-signal-renderer/1.0)")]
+_op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor()); _op.addheaders = [("User-Agent", "Mozilla/5.0 (studio-renderer/1.0)")]
 
 
 def _get(url):

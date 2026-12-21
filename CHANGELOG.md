@@ -7,6 +7,22 @@ or the latest main with a plain `upgrade` (the Monday pull request).
 Raise the version with every change worth announcing: the last number for fixes, the middle one for new features,
 the first one for changes that need a brand repo to do something by hand (say what, here).
 
+## 0.2.0 (2026-12-21)
+
+- Guided setup: the assistant asks why you make videos, your topic, audience, camera, time and budget, then
+  `python -m channelkit.guide recommend` suggests who is on screen, the look, the voice, where to film and the
+  script shape, with reasons. Every question, choice, rule and source is in one file, `channelkit/setup_guide.yaml`.
+- Plain choices in `init`: `--presenter` (faceless, 2D or 3D cartoon host, your face, your hands or screen; no AI
+  avatar), `--voice` (eight free voices that allow commercial use, with samples; `clone`; `record`), `--film`
+  (`mac` for your own Mac, `gpu` with `--gpu-cap` for a rented GPU) and `--script`.
+- 3D films can now render on the brand's own Mac: `init --own-repo --film mac` lists the brand in `brands/MAC`.
+- Script rules per brand: `script_rules:` in config.yaml, defaulting to the first brand's format. QA reads them.
+- `python -m channelkit voice <id>` now makes the narration with a free voice too, downloading it on first use.
+- The template's default voice is now `en_GB-cori-high` (public domain): the old default, `en_GB-alan-medium`, is
+  not licensed for commercial use. **By hand:** if your brand's `tts_voice_id` is `voices/en_GB-alan-medium.onnx`,
+  pick another (`python -m channelkit.guide voices`). Run `pip install -e .` once to get Piper.
+- docs/new-brand.md is rewritten (the 0.1 copy was garbled).
+
 ## 0.1.1 (2026-12-20)
 
 - numpy is now a listed dependency, and the governance check installs PyYAML, so both run on GitHub's own runner.
