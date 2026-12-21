@@ -1,0 +1,31 @@
+# Renders a still of MPFB people on the Mac (renderers/blender/mpfb_preview.py), to look at them before a film
+# uses them (the founder 2026-12-21). Started by hand. The picture goes to the `previews` branch, as the Actions
+# artifact storage is full; nothing is published.
+name: mpfb-preview
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: {group: mpfb-preview, cancel-in-progress: false}
+jobs:
+  render:
+    if: vars.STUDIO_LIVE == 'true' && (${{ vars.FILM_MACHINE == 'mac' }}   # only a repo with its own Mac render box (docs/new-brand.md, Filming))
+    runs-on: [self-hosted, macOS, ARM64]   # the Mac render box; it waits while a film renders
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - name: Render the people
+        run: |
+          B=$(command -v blender || ls -d /Applications/Blender*.app/Contents/MacOS/Blender "$HOME"/Applications/Blender*.app/Contents/MacOS/Blender 2>/dev/null | sort | tail -1)
+          "$B" -b --python-exit-code 1 -P renderers/blender/mpfb_preview.py -- "$RUNNER_TEMP/mpfb-preview.png"
+      - name: Put the picture on the previews branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin previews && git checkout -B previews FETCH_HEAD || git checkout --orphan previews
+          git rm -rq --cached . 2>/dev/null || true
+          mkdir -p mpfb && cp "$RUNNER_TEMP/mpfb-preview.png" mpfb/mpfb-preview.png
+          git add mpfb/mpfb-preview.png
+          git commit -qm "MPFB preview $(date -u +%FT%TZ)"
+          git push -q origin HEAD:previews

@@ -101,7 +101,7 @@
     {
       "id": "scriptwriter",
       "title": "Scriptwriter",
-      "mission": "Write 3 Short scripts a day for the 3D films made on the Mac (docs/explainer-3d-brief.md): a weird tech or science question, a hook in the first 3 seconds, 95 to 110 spoken words (about 40 s), one idea per sentence, and every sentence something a 3D scene can show (an object, a cut-away, a mechanism moving); write the 6-sentence mechanism in script.json notes first. Long videos keep the yt-script format.",
+      "mission": "Write 3 Short scripts a day for the 3D films made on the Mac (docs/explainer-3d-brief.md): a weird tech or science question, a hook in the first 3 seconds, 80 to 105 spoken words (about 35 s, as QA checks), one idea per sentence, and every sentence something a 3D scene can show (an object, a cut-away, a mechanism moving); write the 6-sentence mechanism in script.json notes first, and hand a script on only when `python -m channelkit script-check <id>` passes. Long videos keep the yt-script format.",
       "owns": [
         "videos/*/script.json"
       ],

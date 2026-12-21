@@ -18,7 +18,12 @@ off; `enabled: false` switches the whole check off (footage brands often do).
       headline_words: [2, 6]
       person_story: true          # one named person or role and their event, not facts about "you"
       no_term_line: true          # no "it's called..." line: say what happens and show it
-      no_question_ending: true    # the last line runs into the first, it doesn't ask the viewer something
+      no_question_ending: true    # the last line runs into the first; no question or instruction to the viewer
+      twist_by_s: 4.0             # a denial or open question spoken by 4 s; null = off
+      person_by_s: 3.0            # the story's person named or given a role by 3 s; null = off
+      outside_body_until_s: 3.0   # no inside-the-body shot before 3 s; null = off
+      mascot_shots: [1, 3]        # a brand with a host: in 1 to 3 beats, the last one included, none before
+      mascot_after_s: 6.0         #   mascot_after_s (skipped when production.mascot is none)
 
 The check itself is engine-owned (tools/engine.py import replaces the brand repo's check_script_shape with a call
 here); the helpers it uses (opener_problems, headline_problems, the patterns) still come from policy.py.
@@ -33,7 +38,38 @@ DEFAULTS: dict[str, Any] = {
     "enabled": True, "words": [80, 105], "answer_at": [0.5, 0.75], "answer_by_words": 35, "loop": True, "hook_beat_words": 6,
     "you_opener": True, "contradiction_or_shock": True, "no_stock_line": True, "headline": True,
     "headline_words": [2, 6], "person_story": True, "no_term_line": True, "no_question_ending": True,
+    "twist_by_s": 4.0, "person_by_s": 3.0, "outside_body_until_s": 3.0, "mascot_shots": [1, 3], "mascot_after_s": 6.0,
 }
+# The pre-render gate's messages (policy.gate_problems), by the rule that switches each off.
+GATE_RULES = (("no twist by", "twist_by_s"), ("the person (", "person_by_s"), ("goes inside the body", "outside_body_until_s"),
+              ("the mascot", "mascot_shots"), ("names a term", "no_term_line"), ("asks the viewer a question",
+              "no_question_ending"), ("tells the viewer to do something", "no_question_ending"))
+GATE_CONSTANTS = {"twist_by_s": "TWIST_BY_S", "person_by_s": "PERSON_BY_S", "outside_body_until_s": "OUTSIDE_UNTIL_S",
+                  "mascot_after_s": "MASCOT_AFTER_S"}
+
+
+def _gate(p: Any, script: dict[str, Any], r: dict[str, Any], has_mascot: bool) -> list[str]:
+    """The pre-render gate items a script decides (policy.gate_problems), with the brand's numbers, minus the
+    rules it switched off."""
+    saved = {c: getattr(p, c) for c in (*GATE_CONSTANTS.values(), "MASCOT_SHOTS") if hasattr(p, c)}
+    try:
+        for k, c in GATE_CONSTANTS.items():
+            if c in saved and r[k] is not None:
+                setattr(p, c, float(r[k]))
+        if "MASCOT_SHOTS" in saved and r["mascot_shots"] is not None:
+            p.MASCOT_SHOTS = _pair(r["mascot_shots"], DEFAULTS["mascot_shots"])
+        out = p.gate_problems(script)
+    finally:
+        for c, val in saved.items():
+            setattr(p, c, val)
+    off = {k for k in DEFAULTS if r[k] in (None, False)}
+    if not has_mascot:
+        off.add("mascot_shots")
+    if not r["person_story"]:
+        off.add("person_by_s")
+    if not r["contradiction_or_shock"]:
+        off.add("twist_by_s")
+    return [m for m in out if not any(m.startswith(pre) or pre in m[:40] for pre, k in GATE_RULES if k in off)]
 
 
 def rules(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -102,7 +138,15 @@ def check(v: Any) -> dict[str, Any]:
     if new_enough and r["no_stock_line"]:
         problems += [f'beat {i} uses the stock "Before you..., stop" line: put a twist from the story there instead'
                      for i, t in enumerate(beats) if p.STOCK_LINE.search(t)]
-    if beats and str(v.created)[:10] >= getattr(p, "ENDING_FROM", "0"):
+    if hasattr(p, "gate_problems"):
+        if str(v.created)[:10] >= getattr(p, "GATE_FROM", "0") and not p._uploaded(v):
+            try:
+                cfg = config.load()
+            except Exception:  # noqa: BLE001 - no brand selected (a bare test)
+                cfg = {}
+            mascot = str(((cfg.get("production") or {}).get("mascot")) or "none").lower()
+            problems += _gate(p, script, r, mascot not in ("none", "null", "false"))
+    elif beats and str(v.created)[:10] >= getattr(p, "ENDING_FROM", "0"):
         if r["no_term_line"] and hasattr(p, "TERM_LINE"):
             problems += [f'beat {i} names a term ("it\'s called..."): say what happens and show it instead'
                          for i, t in enumerate(beats) if p.TERM_LINE.search(t.replace("\u2019", "'"))]

@@ -46,3 +46,15 @@ def test_late_answer_is_the_default_and_an_early_answer_brand_can_opt_out(tmp_pa
     assert "the answer starts at 10% of the words" in policy.check_script_shape(v)["detail"]
     monkeypatch.setattr(config, "load", lambda *a, **k: {"script_rules": {"answer_at": None, "answer_by_words": 25}})
     assert "answer starts" not in policy.check_script_shape(v)["detail"]
+
+
+def test_the_mascot_gate_applies_only_to_a_brand_with_a_host(tmp_path, monkeypatch):
+    beats = [{"text": "word " * 10, "scene": {"kind": "card", "text": "x"}}] * 10
+    v = _V(tmp_path, {"beats": beats, "answer_beat": 6, "loop": True})
+    monkeypatch.setattr(config, "load", lambda *a, **k: {"production": {"mascot": "none"}})
+    assert "the mascot is in" not in policy.check_script_shape(v)["detail"]
+    monkeypatch.setattr(config, "load", lambda *a, **k: {"production": {"mascot": "3d"}})
+    assert "the mascot is in 0 beats" in policy.check_script_shape(v)["detail"]
+    monkeypatch.setattr(config, "load", lambda *a, **k: {"production": {"mascot": "3d"},
+                                                         "script_rules": {"mascot_shots": None}})
+    assert "the mascot is in" not in policy.check_script_shape(v)["detail"]

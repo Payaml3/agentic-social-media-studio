@@ -1,141 +1,38 @@
-# Hands a finished Mac film to the publish inbox: when explainer3d succeeds, its files are committed to main
-# (the video's renders, narration and qa.json, plus publish/inbox/<brand>/<id>.mp4). The publish workflow then
-# uploads it on its own (and sends the TikTok cut, publish/tiktok/, as a TikTok draft, and the Instagram cut,
-# publish/facebook/, as a Facebook Reel once the Page is connected), and refuses anything without a passing qa.json. Nothing runs if QA did not pass.
+# Sends a film kept on the Mac to the publish inbox again, by hand. explainer3d hands each film over itself
+# (tools/film_to_inbox.sh) and keeps a copy in ~/e3d-work/films/<id>--<run> until the Short is published
+# (the founder 2026-12-21: films stay on the Mac, not in GitHub's Actions storage). Use this when that hand-off failed,
+# for example on a push error. Nothing is sent unless the film's qa.json passed.
 name: film-to-inbox
 on:
-  # Started by explainer3d's last steps when its film passed (a workflow_run trigger never fired for runs the
-  # Mac's loop started), or by hand with the run id of a successful explainer3d run.
   workflow_dispatch:
     inputs:
-      run_id: {description: "explainer3d run id whose film to hand over", required: true}
+      film: {description: "folder in ~/e3d-work/films on the Mac, <video id>--<explainer3d run id>", required: true}
 permissions:
   contents: write
-  actions: write   # to start the Mac's next film straight away (gh workflow run explainer3d)
-  # repository_dispatch (Start the upload) needs contents: write, already granted above
+  actions: write
 concurrency: {group: film-to-inbox, cancel-in-progress: false}
 jobs:
   inbox:
-    if: vars.STUDIO_LIVE == 'true'   # off until the brand is set up (docs/new-brand.md)
-    runs-on: ${{ vars.S2S_AGENT_RUNNER || 'ubuntu-latest' }}   # founder 2026-12-18: our own runner, no Actions minutes
-    timeout-minutes: 10
+    if: vars.STUDIO_LIVE == 'true' && (${{ vars.FILM_MACHINE == 'mac' }}   # only a repo with its own Mac render box (docs/new-brand.md, Filming))
+    runs-on: [self-hosted, macOS, ARM64]   # where the film is kept
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: {ref: main}
-      - uses: actions/download-artifact@v4
-        with:
-          name: film
-          run-id: ${{ inputs.run_id }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/film
-      # Topic cover (founder 2026-12-15): cover.png with the title in big type, for the grid on every platform.
-      # The film itself opens on the moment with no title card (founder 2026-12-16), so nothing is burned into it.
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - name: Tools for the cover
-        run: |
-          pip install --quiet pyyaml pillow
-          # Our own runner may have no ffmpeg and no password-less sudo: then static ffmpeg and ffprobe from pip.
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            if sudo -n true 2>/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-            else
-              pip install --quiet static-ffmpeg && mkdir -p "$RUNNER_TEMP/bin"
-              python -c "import static_ffmpeg.run as r, os, sys; f, p = r.get_or_fetch_platform_executables_else_raise(); [os.symlink(x, os.path.join(sys.argv[1], n)) for x, n in ((f, 'ffmpeg'), (p, 'ffprobe'))]" "$RUNNER_TEMP/bin"
-              echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-            fi
-          fi
       - name: Commit the film and put it in the publish inbox
-        id: commit
         env:
           GH_TOKEN: ${{ github.token }}
           FB_ON: ${{ secrets.FB_PAGE_ID != '' && secrets.FB_PAGE_ACCESS_TOKEN != '' }}
+          FILM_NAME: ${{ inputs.film }}
         run: |
-          f="$RUNNER_TEMP/film"
-          v=$(python3 -c "import json,re,sys;d=json.load(open(sys.argv[1]));v,b=d['video'],d['brand'];assert re.fullmatch(r'[a-z0-9-]+',v) and re.fullmatch(r'[a-z0-9-]+',b);print(b+'/'+v)" "$f/film.json")
-          brand=${v%%/*}; id=${v#*/}; src="$f/videos/$v"
-          python3 -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get('passed') else 1)" "$src/qa.json" || { echo "QA did not pass: not sent to the inbox"; exit 0; }
-          kind=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['kind'])" "videos/$v/video.json")
-          if [ "$kind" = long ]; then
-            # The weekly long video (B-05) is too big for git (GitHub refuses files over 100 MB): its film goes up
-            # as a release asset, only its records are committed, and publish.yml uploads it from the release.
-            test -f "$src/render/long.mp4" || { echo "no long render"; exit 1; }
-            tag="long-$id"
-            gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Long video: $id" \
-              --notes "The weekly long video's film, for publish.yml. Not a software release." --prerelease --target main
-            gh release upload "$tag" "$src/render/long.mp4" --clobber
-            mkdir -p "videos/$v"
-            rsync -a --exclude='*.mp4' --exclude='*.mp3' --exclude='*.wav' "$src/" "videos/$v/"
-            git config user.name "github-actions[bot]"; git config user.email "41898+github-actions[bot]@users.noreply.github.com"
-            git add "videos/$v"
-            git commit -m "Long video from the Mac: $id (3D, chapters joined, QA passed); film in release $tag"
-            git push origin HEAD:main
-            gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f video="$id" -f brand="$brand" \
-              -f release="$tag" -f asset=long.mp4 -f live=true
-            echo "next=long" >> "$GITHUB_OUTPUT"
-            exit 0
+          [[ "$FILM_NAME" =~ ^[a-z0-9-]+--[0-9]+$ ]] || { echo "::error::not a film folder name: $FILM_NAME"; exit 1; }
+          f="$HOME/e3d-work/films/$FILM_NAME"; test -f "$f/film.json" || { echo "::error::no kept film at $f"; exit 1; }
+          export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+          command -v gh >/dev/null || brew install gh
+          /opt/homebrew/bin/python3.12 -m venv "$RUNNER_TEMP/venv" && . "$RUNNER_TEMP/venv/bin/activate"
+          pip install --quiet pyyaml pillow
+          rm -f "$RUNNER_TEMP/handoff.txt"
+          GITHUB_OUTPUT="$RUNNER_TEMP/handoff.txt" tools/film_to_inbox.sh "$f"
+          if grep -q '^next=yes' "$RUNNER_TEMP/handoff.txt"; then
+            gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=publish-inbox || echo "could not start the upload; the publish schedule will"
           fi
-          test -f "$src/render/short-youtube.mp4" || { echo "no YouTube render"; exit 1; }
-          mkdir -p "videos/$v/render"
-          cp -R "$src/." "videos/$v/"
-          # No title burned into the film (founder 2026-12-16). TikTok and Instagram take frame 0 as the cover,
-          # so their cuts get cover.png on the first 2 frames (too short to see while watching).
-          python -m channelkit --brand "$brand" cover "$id" --png-only --cover-frame || echo "::warning::no topic cover for $id"
-          src="$PWD/videos/$v"
-          git config user.name "github-actions[bot]"; git config user.email "41898+github-actions[bot]@users.noreply.github.com"
-          # hold.json: the founder wants to watch this one first. It goes to publish/review/, not the inbox;
-          # moving it into the inbox and removing hold.json is the founder's go.
-          if [ -f "videos/$v/hold.json" ]; then
-            mkdir -p "publish/review/$brand"
-            cp "$src/render/short-youtube.mp4" "publish/review/$brand/$id.mp4"
-            [ -f "$src/render/short-tiktok.mp4" ] && cp "$src/render/short-tiktok.mp4" "publish/review/$brand/$id-tiktok.mp4"
-            git add "videos/$v" "publish/review/$brand"
-            git commit -m "Film from the Mac: $id (3D, QA passed) held for the founder's review"
-            git push origin HEAD:main
-            echo "next=yes" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          mkdir -p "publish/inbox/$brand"
-          cp "$src/render/short-youtube.mp4" "publish/inbox/$brand/$id.mp4"
-          git add "videos/$v" "publish/inbox/$brand/$id.mp4"
-          # TikTok gets its own cut (FOLLOW end card); the publish workflow sends it as a TikTok draft.
-          if [ -f "$src/render/short-tiktok.mp4" ]; then
-            mkdir -p "publish/tiktok/$brand"; cp "$src/render/short-tiktok.mp4" "publish/tiktok/$brand/$id.mp4"
-            git add "publish/tiktok/$brand/$id.mp4"
-          fi
-          # Facebook gets the Instagram cut (FOLLOW end card, cover frame) as a Reel, only once the Page is connected,
-          # so no film waits in git for a Page that does not exist yet.
-          if [ "$FB_ON" = "true" ]; then
-            fbcut="$src/render/short-instagram.mp4"; [ -f "$fbcut" ] || fbcut="$src/render/short-tiktok.mp4"
-            if [ -f "$fbcut" ]; then
-              mkdir -p "publish/facebook/$brand"; cp "$fbcut" "publish/facebook/$brand/$id.mp4"
-              git add "publish/facebook/$brand/$id.mp4"
-            fi
-          fi
-          git commit -m "Film from the Mac: $id (3D, cloned voice, QA passed) to the publish inbox"
-          git push origin HEAD:main
-          echo "next=yes" >> "$GITHUB_OUTPUT"
-      # The film is in git now, so its ~190 MB artifact is no longer needed. Delete it at once: three films kept for
-      # their one-day retention fill GitHub's 0.5 GB Actions storage, and the next film's upload then fails
-      # (2026-12-21: the ears-pop film passed QA after 5 hours and was lost to "Artifact storage quota has been hit").
-      - name: Free the film's Actions storage
-        if: steps.commit.outputs.next == 'yes' || steps.commit.outputs.next == 'long'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN: ${{ inputs.run_id }}
-        run: |
-          for a in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --jq '.artifacts[] | select(.name=="film") | .id'); do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$a" && echo "deleted film artifact $a" || echo "::warning::could not delete artifact $a; it expires in a day"
-          done
-      # The Mac is free now: film the next fact-checked Short at once instead of waiting for the 2-hourly check.
-      # Only after a film was committed, so a Short that failed QA is never picked again straight away.
-      - name: Start the Mac's next film
-        if: steps.commit.outputs.next == 'yes' || steps.commit.outputs.next == 'long'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run explainer3d.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "could not start the next film; the 2-hourly check will"
-      # Upload it now (B-04: a Short that passed QA publishes without a founder tap), not at the next schedule.
-      - name: Start the upload
-        if: steps.commit.outputs.next == 'yes'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=publish-inbox || echo "could not start the upload; the publish schedule will"

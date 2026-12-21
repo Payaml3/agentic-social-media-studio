@@ -1,6 +1,6 @@
 [project]
 name = "agentic-social-media-studio"
-version = "0.2.1"
+version = "0.2.2"
 description = "Engine for agent-run, faceless short-video channels: one repo per brand, upgraded from upstream"
 license = {text = "MIT"}
 requires-python = ">=3.10"

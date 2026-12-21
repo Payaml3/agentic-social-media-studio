@@ -7,6 +7,16 @@ or the latest main with a plain `upgrade` (the Monday pull request).
 Raise the version with every change worth announcing: the last number for fixes, the middle one for new features,
 the first one for changes that need a brand repo to do something by hand (say what, here).
 
+## 0.2.2 (2026-12-21)
+
+- 3D films stay on the filming Mac: it commits each finished film to the publish inbox itself
+  (`tools/film_to_inbox.sh`), with no Actions storage. The MPFB install works with the extension-site build, and
+  the `mpfb-preview` workflow renders a still of the people to look at before a film.
+- Script checks match the Mac's pre-render gate, so a script the Mac would stop on fails QA first: a twist by 4 s,
+  the person named by 3 s, no inside-the-body shot before 3 s, a host in 1 to 3 beats (only for brands with a
+  host), and no question or instruction as the last line. Each number is a `script_rules:` setting.
+- The fact check accepts sources marked `"kind": "cut"` or `"illustrative"`; comment replies show why one was skipped.
+
 ## 0.2.1 (2026-12-21)
 
 - 3D films: realistic generic people made with MPFB (MakeHuman for Blender, CC0), installed once on the filming

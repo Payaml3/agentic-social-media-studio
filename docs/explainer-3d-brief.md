@@ -339,6 +339,7 @@ The farts Short kept only 42% of viewers past the swipe and the average view was
   number or claim (burp lost "vents it in 1 second" and shipped "Burps are mostly swallowed air"), the
   scriptwriter writes three new first lines from the sourced facts, keeps the strangest, and re-scores it before
   the film. A mild leftover fact never ships as the hook.
+- **One check before the Mac (the founder 2026-12-21):** `python -m channelkit script-check <id>` runs every rule above plus the pre-render gate items a script decides (twist by 4 s, person by 3 s, nothing inside the body before 3 s, the mascot in 1 to 3 beats and never before 6 s, no term line, a last line that loops and tells the viewer nothing), timed at the locked voice's 2.8 words a second, with a year counted as three words. The scriptwriter runs it before the fact check and the fact checker before `fact_checked`; the Mac's queue (`next-film`) skips any script that fails it, so the Mac only stops on what pictures decide. In `sources.json`, an entry the script no longer says is `"kind": "cut"` and a made-up story detail ("20 onions, 3 PM") is `"kind": "illustrative"`: neither needs a source; every other entry needs a checked source that opens. The Mac also films a Short that opens a different way from the last one scheduled first ("Your...", "When you...", "You think...", "You've...", "If you...").
 - **Topic:** fun first, from the four pillars (body, phone, brain, fact-check a viral claim) and tagged with its series (voice.md, Four pillars and Series).
 
 ## Voice v6: calm, same voice (founder 2026-12-14, calmer 2026-12-16)
@@ -384,6 +385,7 @@ mascot3d.pose(mascot, frame, "point_right")                        # idle wave p
 mascot3d.expression(mascot, frame, "wow")                          # smile wow happy squint
 ```
 
+- He appears only in the beats whose `scene.mascot` in script.json is not `none`, one shot each, and in no other shot, cut-away or reaction (the knuckles film put him in 5 and then 6 scenes for a script that gave him 2, and QA failed it both times).
 - He appears 2 or 3 times, for the beats where a guide helps most (the twist, the myth, the last line that
   loops back), never before 6 s and with no end card. He talks whenever he is on screen and the narration plays.
 - He changes pose on the beat's key word (point at the thing, `wow` at the surprise, `shrug` at the myth)

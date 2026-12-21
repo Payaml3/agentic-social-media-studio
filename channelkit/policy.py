@@ -114,7 +114,12 @@ def check_caps(v: Video, day: datetime) -> dict[str, Any]:
 def check_sources(v: Video) -> dict[str, Any]:
     script = v.read("script.json", {}) or {}
     sources = v.read("sources.json", []) or []
-    unchecked = [s for s in sources if not s.get("checked") or not s.get("url")]
+    # Founder 2026-12-21: four scripts sat at the fact check for days on entries the fact checker had already settled:
+    # claims cut from the script and illustrative story details ("20 onions and 3 PM"), which have no source to open.
+    # `"kind": "cut"` (no longer in the script) and `"kind": "illustrative"` (a made-up story detail, not a claim)
+    # don't need one; every other entry still needs a checked source that opens.
+    unchecked = [s for s in sources if s.get("kind") not in ("cut", "illustrative")
+                 and (not s.get("checked") or not s.get("url"))]
     numbered = [b for b in script.get("beats", []) if NUMBER.search(b.get("text", ""))]
     if numbered and not sources:
         return {"name": "fact check", "ok": False, "detail": f"{len(numbered)} beats state numbers but sources.json is empty"}
@@ -282,9 +287,101 @@ SHOCK = re.compile(r"\d|\b(stinks?|reeks?|rot\w*|poop|pee|vomit|puke|blood\w*|mi
                    r"|paraly\w*|choke\w*|bleed\w*|million|billion|thousands?)\b", re.I)
 # Founder 2026-12-20 (average % viewed as the goal): the hardest falls came on a line that names a term ("It's called
 # the photic sneeze reflex.") and on last lines that ask the viewer something ("What's the worst thing you've ever
-# broken?"). Scripts made from the 21st: no "it's called" line, and the last line loops instead of asking.
-ENDING_FROM = "2026-12-21"
+# broken?"). No "it's called" line, and the last line loops instead of asking (gate_problems, every unfilmed script).
 TERM_LINE = re.compile(r"\b(it's|it is|that's|this is) called\b|\b(is|are) known as\b|\bscientists call\b", re.I)
+# Founder 2026-12-21 ("align the system, the rules and the workflow"): the Mac's pre-render gate stopped six Shorts
+# twice each on items a script alone decides (brain freeze, yawns, knuckles, name in a noisy room, plane window),
+# while the cloud's checks passed them, so the Mac gave up on all six and filmed nothing. The gate items below are
+# checked here from the script, for every script not yet uploaded (the gate judges by film date), so a script the
+# Mac would stop on never reaches it and the scriptwriter sees why first. Times come from the locked voice's pace.
+GATE_FROM = SHAPE_FROM
+WORDS_PER_S = 2.8            # the locked clone: 92 words in 32.75 s (yawns take, 2026-12-21)
+TWIST_BY_S = 4.0             # you_opener: the twist lands by 4 s
+PERSON_BY_S = 3.0            # person_by_3s: the story's person named or given a role by 3 s
+OUTSIDE_UNTIL_S = 3.0        # no_inside_body_before_3s
+MASCOT_AFTER_S = 6.0            # sig_after_6s
+MASCOT_SHOTS = (1, 3)           # "the mascot, the narrator": 2 or 3 shots, never more than 3; one of them the last
+# A shot that goes inside the body: organs, cells, a cut-away, a camera diving through the skin.
+INSIDE_BODY = re.compile(r"\b(inside|cut-?away|cross-section|x-ray|anatom\w*|cells?|dna|organs?|see-through|"
+                         r"skull|nerves?|blood vessels?|brain|synovial|cochlea|eardrum|palate|through (?:the|his|her|"
+                         r"their) skin|into (?:the|his|her|their) (?:mouth|ear|leg|head|knuckle|body|eye))\b", re.IGNORECASE)
+# loop_lands: the last line runs into the first, never an instruction to the viewer ("Next time..., remember:").
+INSTRUCTION_END = re.compile(r"\b(remember|next time|try|skip|comment|subscribe|follow|tell me|ask)\b", re.IGNORECASE)
+_ROLE_SKIP = {"a", "an", "the", "one", "this", "that"}
+
+
+def _person_word(person: str) -> str:
+    """The word a viewer hears for the story's person: the first name ("Donald Unger, who...") or the role noun
+    ("a night-shift nurse who..." gives "nurse")."""
+    head = re.split(r",| who | whose | that |\(", person, maxsplit=1)[0]
+    words = re.findall(r"[A-Za-z][\w'-]*", head)
+    if not words:
+        return ""
+    if words[0].lower() in _ROLE_SKIP:
+        return words[-1].lower()
+    return words[0].lower()
+
+
+def opener_shape(first: str) -> str:
+    """Which second-person opener a first line uses ("if you", "when you", "your", "you've", "you think", "you")."""
+    line = " ".join(_words(first.replace("\u2019", "'"))) + " "
+    return next((o.strip() for o in OPENERS if line.startswith(o)), "")
+
+
+def _spoken(word: str) -> float:
+    """How many spoken words a written word takes: "1953" is said "nineteen fifty-three" (the noisy-room Short
+    named its person at 4.35 s, not 2.5, because "1953," took 1.8 s)."""
+    digits = re.sub(r"\D", "", word)
+    return 1.0 if len(digits) < 3 else 3.0
+
+
+def gate_problems(script: dict) -> list[str]:
+    """The pre-render gate items a script decides: twist by 4 s, person by 3 s, no inside-the-body shot before 3 s,
+    the mascot in 1 to 3 beats, none before 6 s and the last beat its, no term lines, and a last line that loops."""
+    beats = script.get("beats", [])
+    if not beats:
+        return []
+    texts = [str(b.get("text", "")).replace("\u2019", "'") for b in beats]
+    counts = [sum(_spoken(w) for w in t.split()) for t in texts]
+    starts = [sum(counts[:i]) / WORDS_PER_S for i in range(len(beats))]
+    ends = [sum(counts[:i + 1]) / WORDS_PER_S for i in range(len(beats))]
+    out = []
+    if not any(CONTRADICTION.search(t) or "?" in t for t, e in zip(texts, ends) if e <= TWIST_BY_S + 0.01):
+        out.append(f"no twist by {TWIST_BY_S:g} s: a denial (\"It isn't even cold.\") or an open question must be"
+                   f" spoken in the first {round(TWIST_BY_S * WORDS_PER_S)} words")
+    who = _person_word(str(script.get("person") or ""))
+    said, early = 0.0, []
+    for w in " ".join(texts).split():
+        said += _spoken(w)
+        if said > PERSON_BY_S * WORDS_PER_S + 0.5:
+            break
+        early.append(w.lower())
+    if who and not re.search(rf"\b{re.escape(who)}", " ".join(early)):
+        out.append(f"the person (\"{who}\") is not named by {PERSON_BY_S:g} s: name them or give their role in the"
+                   f" first {round(PERSON_BY_S * WORDS_PER_S)} words")
+    for i, b in enumerate(beats):
+        shot = str((b.get("scene") or {}).get("shot", ""))
+        if starts[i] < OUTSIDE_UNTIL_S and INSIDE_BODY.search(shot):
+            out.append(f"beat {i} goes inside the body before {OUTSIDE_UNTIL_S:g} s: show the outside, the person or"
+                       " the body part as the viewer sees it")
+    host = [i for i, b in enumerate(beats) if str((b.get("scene") or {}).get("mascot", "none")).lower() not in ("", "none")]
+    if any("scene" in b for b in beats) and not MASCOT_SHOTS[0] <= len(host) <= MASCOT_SHOTS[1]:
+        out.append(f"the mascot is in {len(host)} beats (need {MASCOT_SHOTS[0]} to {MASCOT_SHOTS[1]}; the film fails with more than 3)")
+    if host and host[-1] != len(beats) - 1:
+        out.append("the mascot is not in the last beat")
+    out += [f"the mascot in beat {i} starts before {MASCOT_AFTER_S:g} s" for i in host if starts[i] < MASCOT_AFTER_S]
+    out += [f'beat {i} names a term ("it\'s called..."): say what happens and show it instead'
+            for i, t in enumerate(texts) if TERM_LINE.search(t)]
+    last = texts[-1].strip()
+    if last.endswith("?"):
+        out.append("the last line asks the viewer a question: end on a line that runs straight into the first"
+                   " line, so the loop plays as one sentence")
+    elif INSTRUCTION_END.search(last):
+        out.append("the last line tells the viewer to do something (remember, next time, ask...): end on a line"
+                   " that runs straight into the first line instead")
+    return out
+
+
 _TITLE_STOP = set("a an the is are was of in on at to for and or why what how does do did can you your it its that this".split())
 
 

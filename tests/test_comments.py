@@ -108,6 +108,7 @@ def test_post_sends_passing_replies_and_lists_hearts(brand):
     res = comments.post(yt, live=True)
     assert [p["id"] for p in res["posted"]] == ["c1"]
     assert {r["id"] for r in res["refused"]} == {"c3", "nope"}
+    assert res["skipped"] == [{"id": "c2", "why": "low effort"}]
     assert ("reply", "c1", "Sulfur. Your gut bacteria make it from the eggs you ate.") in yt.calls
     st = json.loads((brand / "comments" / "state.json").read_text())
     assert st["handled"]["c1"]["action"] == "replied" and st["handled"]["c2"]["action"] == "skipped"

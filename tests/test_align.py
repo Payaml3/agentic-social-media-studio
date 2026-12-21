@@ -221,7 +221,9 @@ def test_cover_frame_puts_the_cover_on_frame_0_of_the_tiktok_and_instagram_cuts_
     assert mean(render / "short-youtube.mp4", 0) < 30          # YouTube keeps its own thumbnail
 
 
-def test_scripts_from_18_december_need_a_headline_and_a_person():
+def test_scripts_from_18_december_need_a_headline_and_a_person(monkeypatch):
+    from channelkit import policy as _p
+    monkeypatch.setattr(_p, "gate_problems", lambda script: [])   # tested on its own below
     from types import SimpleNamespace
     from channelkit import policy
     import json, tempfile, pathlib
@@ -251,7 +253,9 @@ def test_scripts_from_18_december_need_a_headline_and_a_person():
     assert policy.check_script_shape(v)["ok"]
 
 
-def test_scripts_from_18_december_open_with_you_and_not_the_title(tmp_path):
+def test_scripts_from_18_december_open_with_you_and_not_the_title(tmp_path, monkeypatch):
+    from channelkit import policy as _p
+    monkeypatch.setattr(_p, "gate_problems", lambda script: [])   # tested on its own below
     from types import SimpleNamespace
     from channelkit import policy
     import json
@@ -310,7 +314,9 @@ def test_a_queued_shorts_first_line_is_a_contradiction_or_a_shock():
         assert ("neither a contradiction nor a shock" not in r["detail"]) == ok, (first, r["detail"])
 
 
-def test_unpublished_scripts_from_18_december_hold_the_answer_late():
+def test_unpublished_scripts_from_18_december_hold_the_answer_late(monkeypatch):
+    from channelkit import policy as _p
+    monkeypatch.setattr(_p, "gate_problems", lambda script: [])   # tested on its own below
     # the founder 2026-12-20: the payoff between 50% and 75% of the words; an uploaded Short is not failed
     from types import SimpleNamespace
     from channelkit import policy
@@ -330,3 +336,70 @@ def test_unpublished_scripts_from_18_december_hold_the_answer_late():
     (d / "script.json").write_text(json.dumps(body))
     (d / "publish.json").write_text(json.dumps({"youtube_id": "abc"}))
     assert policy.check_script_shape(v)["ok"], policy.check_script_shape(v)["detail"]
+
+
+def _gate_script(**over):
+    first = "First frame: a hot street, Jo mid-slurp, hand flying to her forehead"
+    beats = [{"text": "When you slurp ice, nothing freezes.", "scene": {"mascot": "none", "shot": first}},
+             {"text": "Jo slurps a slush in 5 seconds.", "scene": {"mascot": "none", "shot": "Jo's straw, the level dropping"}}]
+    beats += [{"text": "word " * 9, "scene": {"mascot": "none", "shot": "Real anatomy cut-away of the palate"}}] * 7
+    beats += [{"text": "It fades in under two minutes.", "scene": {"mascot": "small", "shot": "A timer"}},
+              {"text": "It's a trick of the mouth, because", "scene": {"mascot": "big", "shot": "the mascot on a retro TV"}}]
+    script = {"beats": beats, "person": "Jo, who gulps a slush (illustrative)"}
+    script.update(over)
+    return script
+
+
+def test_the_pre_render_gate_items_a_script_decides_are_checked_before_the_mac():
+    # Founder 2026-12-21: the Mac stopped six Shorts twice each on these; the cloud passed them all
+    from channelkit import policy
+    assert policy.gate_problems(_gate_script()) == []
+    s = _gate_script(person="Colin Cherry, the British scientist")
+    s["beats"][1] = dict(s["beats"][1], text="In 1953, Colin Cherry played two voices.")
+    assert any('"colin") is not named by 3 s' in p for p in policy.gate_problems(s))   # "1953" takes three words
+    s = _gate_script()
+    s["beats"][0] = dict(s["beats"][0], text="When you slurp a cold slush,")
+    s["beats"][1] = dict(s["beats"][1], text="Jo slurps it in 5 seconds.")
+    assert any("no twist by 4 s" in p for p in policy.gate_problems(s))
+    s = _gate_script()
+    s["beats"][1] = dict(s["beats"][1], scene={"mascot": "none", "shot": "Camera dives into her mouth toward the palate"})
+    assert any("beat 1 goes inside the body" in p for p in policy.gate_problems(s))
+    s = _gate_script()
+    s["beats"][-1] = dict(s["beats"][-1], text="Next time it stabs, remember:")
+    assert any("tells the viewer to do something" in p for p in policy.gate_problems(s))
+    s = _gate_script()
+    for i in (1, 3, 4, 5):
+        s["beats"][i] = dict(s["beats"][i], scene={"mascot": "small", "shot": "the mascot"})
+    probs = policy.gate_problems(s)
+    assert any("the mascot is in 6 beats" in p for p in probs) and any("the mascot in beat 1 starts before 6 s" in p for p in probs)
+    s = _gate_script()
+    s["beats"][-1] = dict(s["beats"][-1], scene={"mascot": "none", "shot": "the street"})
+    assert "the mascot is not in the last beat" in policy.gate_problems(s)
+    assert policy._person_word("a night-shift nurse who yawns") == "nurse"
+
+
+def test_cut_and_illustrative_source_entries_need_no_url(tmp_path):
+    from types import SimpleNamespace
+    import json
+    from channelkit import policy
+    (tmp_path / "script.json").write_text(json.dumps({"beats": [{"text": "Marco chops 20 onions."}]}))
+    src = [{"claim": "cells break", "url": "https://example.org", "checked": True},
+           {"claim": "20 onions and 3 PM", "url": None, "checked": True}]
+    (tmp_path / "sources.json").write_text(json.dumps(src))
+    v = SimpleNamespace(read=lambda n, default=None: json.loads((tmp_path / n).read_text()))
+    assert not policy.check_sources(v)["ok"]
+    src[1]["kind"] = "illustrative"
+    src.append({"claim": "cooked onions stop the gas", "checked": False, "kind": "cut"})
+    (tmp_path / "sources.json").write_text(json.dumps(src))
+    assert policy.check_sources(v)["ok"]
+
+
+def test_the_mac_films_a_short_that_opens_differently_from_the_last_one_first(monkeypatch):
+    from types import SimpleNamespace
+    from channelkit import cli, policy
+    assert policy.opener_shape("Your forehead is lying to you.") == "your"
+    assert policy.opener_shape("When you slurp ice, nothing freezes.") == "when you"
+    monkeypatch.setattr(cli, "_last_opener", lambda: "your")
+    mk = lambda t: SimpleNamespace(id="x", read=lambda n, default=None: {"beats": [{"text": t}]})
+    assert cli._same_opener_as_last(mk("Your foot never actually falls asleep."))
+    assert not cli._same_opener_as_last(mk("You think yawning means boredom?"))

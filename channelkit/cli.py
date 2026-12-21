@@ -61,6 +61,27 @@ def _script_problems(v) -> list[str]:
     return out
 
 
+def _last_opener() -> str:
+    """The opener shape of the latest Short scheduled or published (by its slot)."""
+    slots = [(t, v) for v in all_videos() if v.kind == "short" and (t := policy._publish_time(v)) is not None]
+    if not slots:
+        return ""
+    beats = (max(slots, key=lambda p: p[0])[1].read("script.json", {}) or {}).get("beats") or [{}]
+    return policy.opener_shape(str(beats[0].get("text", "")))
+
+
+def _same_opener_as_last(v) -> bool:
+    """you_opener: "never open the same way as the last Short published". The brain-freeze film stopped twice on
+    this (2026-12-21: a third "Your..." in a row), so the Mac films a differently-opened Short first."""
+    beats = (v.read("script.json", {}) or {}).get("beats") or [{}]
+    shape = policy.opener_shape(str(beats[0].get("text", "")))
+    if shape and shape == _last_opener():
+        print(f'skipped {v.id}: it opens "{shape}..." like the last Short scheduled; it films after a Short that'
+              " opens another way", file=sys.stderr)
+        return True
+    return False
+
+
 FAILS_PER_SCRIPT = 2  # films of one unchanged script that may fail before the Mac stops trying it
 
 
@@ -130,6 +151,9 @@ def main(argv: list[str] | None = None) -> int:
     nf.add_argument("--failed-dir", help="folder of <id> markers for films that failed: those go to the back of the queue")
     nf.add_argument("--work", help="the Mac's film folder: with it, a long video's next chapter may be picked "
                     "when the Shorts are far enough ahead (channelkit/longform.py)")
+    sc = sub.add_parser("script-check", help="the checks the Mac's queue runs on a Short's script (shape, the "
+                        "pre-render gate items a script decides, sources, style): PASS or FAIL with every reason")
+    sc.add_argument("id", nargs="?", help="one video; without it, every Short not yet filmed or published")
     lg = sub.add_parser("long", help="the weekly long video, filmed one chapter at a time on the Mac")
     lg.add_argument("action", choices=["next", "prepare", "assemble", "check"])
     lg.add_argument("id"); lg.add_argument("chapter", nargs="?", type=int)
@@ -329,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
                  and not (v.dir / "publish.json").exists()
                  and not _script_problems(v)]
         fd = Path(args.failed_dir) if args.failed_dir else None
-        ready = [v for v in ready if not _given_up(v, fd)]
+        ready = [v for v in ready if not _given_up(v, fd) and not _same_opener_as_last(v)]
         pick = _film_order(ready, fd)[0] if ready else ""
         if args.work:
             from . import longform
@@ -344,6 +368,18 @@ def main(argv: list[str] | None = None) -> int:
                 if longs:
                     pick = longs[0].id
         print(pick)
+    elif args.cmd == "script-check":
+        from .video import all_videos
+        vids = [Video.load(args.id)] if args.id else [
+            v for v in all_videos() if v.kind == "short" and v.stage in ("hooked", "scripted", *FILM_READY)
+            and str(v.created)[:10] >= policy.SHAPE_FROM
+            and not (v.dir / "publish.json").exists() and not (v.dir / "render" / "short-youtube.mp4").exists()]
+        bad = 0
+        for v in vids:
+            problems = _script_problems(v) if (v.dir / "script.json").exists() else ["no script.json"]
+            bad += bool(problems)
+            print(("FAIL " if problems else "PASS ") + v.id + "".join(f"\n  - {p}" for p in problems))
+        return 1 if bad else 0
     elif args.cmd == "long":
         from . import longform
         v = Video.load(args.id)

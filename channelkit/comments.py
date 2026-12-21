@@ -291,15 +291,17 @@ def post(yt: Any = None, live: bool = False) -> dict[str, Any]:
                                    for r in replies):
         from .publish import SCOPES, _youtube
         yt = _youtube(SCOPES + [REPLY_SCOPE])
-    posted, refused, hearts = [], [], []
+    posted, refused, hearts, skipped = [], [], [], []
     for r in replies:
         cid = r.get("id")
         if cid not in by_id or cid in st["handled"]:
             refused.append({"id": cid, "why": "not in this run's inbox"})
             continue
         if r.get("skip") or not r.get("reply"):
+            why = str(r.get("skip") or "no reply")[:80]
+            skipped.append({"id": cid, "why": why})
             if live:
-                st["handled"][cid] = {"action": "skipped", "why": str(r.get("skip") or "no reply")[:80], "at": _today()}
+                st["handled"][cid] = {"action": "skipped", "why": why, "at": _today()}
             continue
         text = r["reply"].strip()
         why = check_reply(text, st["recent_replies"] + [p["reply"] for p in posted])
@@ -343,4 +345,4 @@ def post(yt: Any = None, live: bool = False) -> dict[str, Any]:
             f = folder() / "to-heart.md"
             old = f.read_text() if f.exists() else "# Comments to heart in YouTube Studio\n\nThe API cannot like or heart comments; open each link and tap the heart.\n"
             f.write_text(old.rstrip() + f"\n\n## {_today()}\n\n" + "\n".join(hearts) + "\n", encoding="utf-8")
-    return {"posted": posted, "refused": refused, "live": live, "quota_left": quota_left(st)}
+    return {"posted": posted, "refused": refused, "skipped": skipped, "live": live, "quota_left": quota_left(st)}

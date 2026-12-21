@@ -1,6 +1,6 @@
 {
   "about": "What the engine is. `python tools/engine.py upgrade` replaces exactly these paths in a brand repo with the latest copy from `upstream`, and never touches anything else (your brand folder, founder/, videos/, data/). `python tools/engine.py import --from <brand repo>` is for the engine's maintainers: it brings improvements made in a brand repo back here, without that brand's files.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "upstream": "Payaml3/agentic-social-media-studio",
   "engine": [
     "channelkit/",
@@ -492,6 +492,63 @@
       [
         "\"motion2d\\.py\", \"footage\\.py\", \"installer\\.py\"\\}",
         "\"motion2d.py\", \"footage.py\", \"installer.py\",\n                \"guide.py\", \"shape.py\"}",
+        [
+          "channelkit/system_map.py"
+        ]
+      ],
+      [
+        "\\bSIG_(SHOTS|AFTER_S)\\b",
+        "MASCOT_\\1",
+        [
+          "channelkit/policy.py",
+          "tests/*.py"
+        ]
+      ],
+      [
+        "\\.get\\(\"sig\", \"none\"\\)",
+        ".get(\"mascot\", \"none\")",
+        [
+          "channelkit/policy.py"
+        ]
+      ],
+      [
+        "(?m)^    sig = \\[i for i",
+        "    host = [i for i",
+        [
+          "channelkit/policy.py"
+        ]
+      ],
+      [
+        "len\\(sig\\)",
+        "len(host)",
+        [
+          "channelkit/policy.py"
+        ]
+      ],
+      [
+        "if sig and sig\\[-1\\]",
+        "if host and host[-1]",
+        [
+          "channelkit/policy.py"
+        ]
+      ],
+      [
+        "for i in sig if",
+        "for i in host if",
+        [
+          "channelkit/policy.py"
+        ]
+      ],
+      [
+        "the last beat his\\b",
+        "the last beat its",
+        [
+          "channelkit/policy.py"
+        ]
+      ],
+      [
+        "(\"reschedule\\.yml\": \"moves already-scheduled Shorts onto the current slots \\(tools/reschedule\\.py\\)\")\\}",
+        "\\1,\\n                  \"mpfb-preview.yml\": \"renders a still of the MPFB people on the Mac, to look at before a film\"}",
         [
           "channelkit/system_map.py"
         ]

@@ -11,12 +11,12 @@ on:
   push:   # a Short just became fact-checked on main: film it now if the Mac is free (a busy Mac queues one check)
     branches: [main]
     paths: ["videos/**/video.json"]
-  workflow_dispatch:   # also started by film-to-inbox the moment a film is done, so the Mac goes straight to the next
+  workflow_dispatch:   # also started by the Mac's own last step, so it goes straight to the next
     inputs:
       video: {description: "video id (videos/<brand>/<id>); empty = the next fact-checked Short", required: false, default: ""}
       brand: {description: "brand slug (empty = brands/DEFAULT)", required: false, default: ""}
 permissions:
-  contents: read
+  contents: write  # the Mac commits its finished film to the publish inbox itself (tools/film_to_inbox.sh)
   actions: write   # the Mac starts its own next check (last step): GitHub's cron fired only about once a day here
 concurrency: {group: explainer3d, cancel-in-progress: false}
 jobs:
@@ -59,7 +59,7 @@ jobs:
         continue-on-error: true
         run: |
           export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
-          stamp="$HOME/.explainer-3d/mpfb.ok"
+          stamp="$HOME/.explainer-3d/mpfb-assets.ok"   # mpfb.ok was written by a failed run on 21 Dec
           [ -f "$stamp" ] && { echo "MPFB already installed"; exit 0; }
           mkdir -p "$HOME/.explainer-3d"
           # Blender is not on the runner's PATH (first run, 2026-12-21): use the app the skill renders with.
@@ -67,12 +67,12 @@ jobs:
           [ -x "$B" ] || { echo "::warning::no Blender found for MPFB: films use the library people"; exit 0; }
           echo "Blender: $B"; "$B" --version | head -1
           "$B" --online-mode -b -c extension install -s -e mpfb \
-            || { echo "::warning::MPFB extension did not install: films use the library people"; exit 0; }
+            || echo "MPFB extension install returned an error (it may already be installed); the assets step checks it"
           z="$HOME/.explainer-3d/makehuman_system_assets_cc0.zip"
           [ -s "$z" ] || curl -fsSL -o "$z" https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip \
             || curl -fsSL -o "$z" https://files2.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip \
             || { echo "::warning::MPFB system assets did not download"; exit 0; }
-          "$B" -b -P renderers/blender/install_mpfb.py -- "$z" && touch "$stamp" \
+          "$B" -b --python-exit-code 1 -P renderers/blender/install_mpfb.py -- "$z" && touch "$stamp" \
             || echo "::warning::MPFB system assets did not install: films use the library people"
       - name: Pick the Short (or a chapter of the weekly long video)
         id: pick
@@ -200,24 +200,52 @@ jobs:
           # script") instead of handing an old film over (the founder 2026-12-19).
           git fetch -q origin main && git checkout FETCH_HEAD -- "videos/$BRAND/$VIDEO/script.json" || echo "::warning::could not refresh the script from main"
           python -m channelkit qa "$VIDEO"
-      - name: Collect the film for the publish inbox
+      # Films stay on the Mac (the founder 2026-12-21), never in GitHub's Actions storage: three ~190 MB films filled its
+      # 0.5 GB and the ears-pop film, passed by QA, was lost at the upload twice. Each run's film is kept in
+      # ~/e3d-work/films/<id>--<run> (failed ones too, to look at), and deleted once the Short is published, since
+      # every platform has a copy, or after 14 days.
+      - name: Collect the film on the Mac
+        id: collect
         if: always() && steps.pick.outputs.video != '' && (steps.pick.outputs.kind != 'long' || steps.long.outputs.ready == 'yes')
         run: |
-          d="videos/$BRAND/$VIDEO"; out="$RUNNER_TEMP/out"; mkdir -p "$out/$d/render"
+          films="$HOME/e3d-work/films"; mkdir -p "$films"
+          for k in "$films"/*/; do
+            [ -d "$k" ] || continue; n=$(basename "$k"); id=${n%--*}
+            if grep -q '"youtube_id"' "videos/$BRAND/$id/publish.json" 2>/dev/null || [ -n "$(find "$k" -maxdepth 0 -mtime +14)" ]; then
+              rm -rf "$k" && echo "deleted the Mac's copy of $n (published or older than 14 days)"
+            fi
+          done
+          d="videos/$BRAND/$VIDEO"; out="$films/$VIDEO--$GITHUB_RUN_ID"; mkdir -p "$out/$d/render"
           cp "$d"/render/short*.mp4 "$d"/render/long.mp4 "$out/$d/render/" 2>/dev/null || true
           cp "$d"/chapters.json "$d"/cover.png "$d"/credits.txt "$out/$d/" 2>/dev/null || true
           cp -R "$d/render/3d-film" "$out/$d/render/" 2>/dev/null || true
           cp "$d"/qa.json "$d"/narration.mp3 "$d"/narration.voice "$d"/mascot.json "$d"/music.json "$d"/sfx.json "$d"/voice.json "$d"/transcript.json "$out/$d/" 2>/dev/null || true
           printf '{"video": "%s", "brand": "%s"}\n' "$VIDEO" "$BRAND" > "$out/film.json"
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.pick.outputs.video != '' && (steps.pick.outputs.kind != 'long' || steps.long.outputs.ready == 'yes')
-        with:
-          name: film
-          path: ${{ runner.temp }}/out/
-          if-no-files-found: warn
-          # The film has to cross from the Mac to the Ubuntu runner, and film-to-inbox picks it up within minutes:
-          # one day is enough and keeps GitHub's Actions storage (0.5 GB free) from filling up (founder 2026-12-18).
-          retention-days: 1
+          echo "dir=$out" >> "$GITHUB_OUTPUT"; du -sh "$films"
+      # The Mac commits the film to the publish inbox itself, from a fresh copy of the latest main (this checkout
+      # is hours old by now), then starts the upload. To send a kept film again by hand: film-to-inbox with its
+      # folder name.
+      - name: Hand the film to the publish inbox
+        if: success() && steps.collect.outputs.dir != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FB_ON: ${{ secrets.FB_PAGE_ID != '' && secrets.FB_PAGE_ACCESS_TOKEN != '' }}
+          FILM: ${{ steps.collect.outputs.dir }}
+        run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
+          export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+          command -v gh >/dev/null || brew install gh   # the long video's release upload
+          w="$RUNNER_TEMP/inbox"; rm -rf "$w"; git worktree prune
+          git fetch -q origin main && git worktree add -q --detach "$w" FETCH_HEAD
+          rm -f "$RUNNER_TEMP/handoff.txt"
+          (cd "$w" && GITHUB_OUTPUT="$RUNNER_TEMP/handoff.txt" "$GITHUB_WORKSPACE/tools/film_to_inbox.sh" "$FILM")
+          git worktree remove --force "$w" || true
+          if grep -q '^next=yes' "$RUNNER_TEMP/handoff.txt"; then
+            # Upload it now (B-04: a Short that passed QA publishes without a founder tap), not at the next schedule.
+            curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/dispatches" -d '{"event_type":"publish-inbox"}' \
+              || echo "::warning::could not start the upload; the publish schedule will"
+          fi
       # GitHub's schedule above is not reliable (on 14 and 15 December it fired once a day, not every 2 hours), so
       # the Mac keeps itself busy: after every run it starts the next check, after 30 minutes when nothing was
       # waiting and after 5 when it just filmed. Free on the Mac. Set the repo variable E3D_LOOP to "off" to stop it.
@@ -233,16 +261,6 @@ jobs:
           h=$(shasum "videos/$BRAND/$VIDEO/script.json" 2>/dev/null | cut -c1-12)
           n=0; read -r oh on < "$f" 2>/dev/null && [ "$oh" = "$h" ] && n="${on:-0}"
           echo "$h $((n + 1))" > "$f"
-      # A run started by the workflow token (this loop) fires no workflow_run event, so film-to-inbox never saw the
-      # bone film (15 December). The Mac hands its film over itself; curl because gh is not on this runner's PATH.
-      - name: Hand the film to the publish inbox
-        if: success() && steps.pick.outputs.video != '' && (steps.pick.outputs.kind != 'long' || steps.long.outputs.ready == 'yes')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/film-to-inbox.yml/dispatches" \
-            -d "{\"ref\":\"main\",\"inputs\":{\"run_id\":\"$GITHUB_RUN_ID\"}}"
       - name: Start the Mac's next check
         if: always() && vars.E3D_LOOP != 'off'
         env:

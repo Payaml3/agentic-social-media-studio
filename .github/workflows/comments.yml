@@ -94,9 +94,13 @@ jobs:
           print(f"Posted {len(r.get('posted', []))} replies; refused {len(r.get('refused', []))}; quota left {r.get('quota_left')}")
           for x in r.get("refused", []):
               print(f"- refused {x.get('id')}: {x.get('why')}")
+          for x in r.get("skipped", []):
+              print(f"- the mascot skipped {x.get('id')}: {x.get('why')}")
           PY
       - name: Commit what was handled
         if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           for f in state.json to-heart.md; do git add data/"$BRAND"/comments/$f 2>/dev/null || true; done
           git diff --cached --quiet && { echo "no change"; exit 0; }
@@ -105,4 +109,8 @@ jobs:
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "Comment replies: state"
+          # claude-code-action swaps git's credentials for its own short-lived token and revokes it when it ends,
+          # so every push after the mascot drafted failed (20 December: state never saved). Push with this run's token.
+          git config --unset-all http.https://github.com/.extraheader || true
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git pull --rebase origin main && git push origin HEAD:main
