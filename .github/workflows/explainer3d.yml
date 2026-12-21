@@ -53,6 +53,27 @@ jobs:
           # Earshot: sound effects from words, offline, MIT (founder 2026-12-16); pinned to the reviewed commit (channelkit/sfx.py)
           pip install --quiet "earshot @ git+https://github.com/Leonxlnx/earshot@7a7f7c5c70d4a763a1eca4b3666af7c77e313f97" && earshot --version
           echo "E3D_WORK=$HOME/e3d-work" >> "$GITHUB_ENV"
+      # Realistic people (founder 2026-12-20): MPFB, MakeHuman for Blender, and its CC0 system assets, once.
+      # A failure only warns: the film still runs with the library people (renderers/blender/people.py says how).
+      - name: Install MPFB for realistic people (once)
+        continue-on-error: true
+        run: |
+          export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+          stamp="$HOME/.explainer-3d/mpfb.ok"
+          [ -f "$stamp" ] && { echo "MPFB already installed"; exit 0; }
+          mkdir -p "$HOME/.explainer-3d"
+          # Blender is not on the runner's PATH (first run, 2026-12-21): use the app the skill renders with.
+          B=$(command -v blender || ls -d /Applications/Blender*.app/Contents/MacOS/Blender "$HOME"/Applications/Blender*.app/Contents/MacOS/Blender 2>/dev/null | sort | tail -1)
+          [ -x "$B" ] || { echo "::warning::no Blender found for MPFB: films use the library people"; exit 0; }
+          echo "Blender: $B"; "$B" --version | head -1
+          "$B" --online-mode -b -c extension install -s -e mpfb \
+            || { echo "::warning::MPFB extension did not install: films use the library people"; exit 0; }
+          z="$HOME/.explainer-3d/makehuman_system_assets_cc0.zip"
+          [ -s "$z" ] || curl -fsSL -o "$z" https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip \
+            || curl -fsSL -o "$z" https://files2.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip \
+            || { echo "::warning::MPFB system assets did not download"; exit 0; }
+          "$B" -b -P renderers/blender/install_mpfb.py -- "$z" && touch "$stamp" \
+            || echo "::warning::MPFB system assets did not install: films use the library people"
       - name: Pick the Short (or a chapter of the weekly long video)
         id: pick
         run: |

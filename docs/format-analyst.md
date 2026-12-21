@@ -5,6 +5,20 @@ out concrete format and execution lessons (hook, pacing, visuals, voice, caption
 into our pipeline by itself, with a short daily summary on the channel dashboard. The template is the manual gap
 analysis of 2026-12-16 (a comparison with a leading channel in the format).
 
+**The goal behind every run (the founder 2026-12-20):** retention is the channel's main goal. Look for what moves
+our two retention numbers, and report on them every day:
+
+| Number | Ours (20 Dec) | Now | Next | Breakouts |
+|---|---|---|---|---|
+| Stayed to watch (didn't swipe away) | ~45% channel, best 61% | 60%+ on every Short | 70% | 70 to 90% |
+| Average % viewed | 43 to 72%, median 56% | 60%+ | 70%+ | 70 to 100%+ (rewatches) |
+
+Stayed to watch is decided by frame 0 and the first line, so the browser pass looks hardest at the winners' first
+3 seconds. Average % viewed is the middle and the ending: holding the answer back, the pace, the loop. Every lesson
+carries `moves` (`stayed_pct`, `averageViewPercentage` or `rewatch`), and a lesson that moves neither waits behind
+one that does. The day's summary opens with where ours stand on both numbers and whether yesterday's change moved
+them (`data/<brand>/insights.md`, Retention goal).
+
 Role: `format-analyst`. One ticket a day, opened by the autopilot (`python tools/format_watch.py ensure`).
 
 ## Each run
@@ -20,8 +34,8 @@ Role: `format-analyst`. One ticket a day, opened by the autopilot (`python tools
    signed in to YouTube Studio, so it can see what the API and WebFetch cannot. Work in a tab of your own, never the
    one the founder is using, and only read: never change a setting, video or schedule in Studio.
    - **Our numbers:** for each Short of the last 7 days open
-     `studio.youtube.com/video/<id>/analytics/tab-overview/period-default` and read "Stayed to watch", views,
-     Shorts-feed share and likes.
+     `studio.youtube.com/video/<id>/analytics/tab-overview/period-default` and read "Stayed to watch", average % viewed,
+     views, Shorts-feed share and likes, and the second where the retention graph falls hardest.
    - **Their first seconds:** open each top outlier as `youtube.com/watch?v=<id>` and run
      `tools/browser/short_probe.js` with the browser's JavaScript tool. It returns the first line from the captions,
      the cut count and average shot length (frame difference every 0.5 s, first 45 s) and lays a strip of frames at
@@ -29,6 +43,16 @@ Role: `format-analyst`. One ticket a day, opened by the autopilot (`python tools
    - **Every competitor, every day (founder 2026-12-18):** probe the top Short of each watched channel in
      `brands/<brand>/competitors.json` and the top 3 breakouts, not only the biggest outliers. When a
      breakout channel beats its median by 10x or more twice in a week, propose adding it to the watchlist in the PR.
+   - **Studio Research breakouts (founder 2026-12-20):** open
+     `studio.youtube.com/channel/<our channel id>/analytics/hub_research` and read "Shorts getting more views than
+     usual" and "Videos getting more views than usual" (scroll so every card loads). These are the niche's breakouts
+     from any channel, not only the watchlist. Probe the top 5 body or science Shorts there (by outlier score, the
+     "14x" on the card) the same way, and get each one's channel handle from
+     `youtube.com/oembed?url=https://www.youtube.com/shorts/<id>&format=json` (author_url). Record them in
+     browser-watch as `research` (title, channel, handle, outlier, views, age, and why it broke out: hook, first
+     frame, topic). Topics that break out go to the scriptwriter as candidates in voice.md's Next up list.
+     A channel seen in Research twice in a week, or once at 20x or more, joins the watchlist in the same PR with its
+     reason; drop a watched channel after 3 weeks with no Short above 3x its median.
    - **Engagement and subscribers:** on each probed Short note likes and comments per 1,000 views, whether the
      script or captions ask for a comment or a follow (and the exact words), the pinned comment, and the
      description's first line. In Studio, add subscribers gained per Short. Lessons about these go in the

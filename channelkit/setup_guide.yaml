@@ -139,14 +139,14 @@ script_presets:
   # Script shape rules a brand starts with (script_rules: in its config.yaml). `explainer` is the first brand's
   # proven format; every value can be changed later in config.yaml.
   explainer:
-    label: "Explainer Short: about 35 s, answer early, loops back to the start"
+    label: "Explainer Short: about 35 s, the payoff late, loops back to the start"
     rules: {}
   story:
     label: "Story Short: one person's story, 30 to 45 s"
-    rules: {words: [80, 125], answer_by_words: 45, you_opener: false, contradiction_or_shock: false}
+    rules: {words: [80, 125], you_opener: false, contradiction_or_shock: false}
   tutorial:
     label: "How-to Short: steps, 30 to 60 s, no loop"
-    rules: {words: [80, 160], answer_by_words: 25, loop: false, you_opener: false, contradiction_or_shock: false,
+    rules: {words: [80, 160], answer_at: null, answer_by_words: 25, loop: false, you_opener: false, contradiction_or_shock: false,
             person_story: false}
   free:
     label: "No script rules (your own footage, or you write freely)"
@@ -172,7 +172,7 @@ recommend:
     why: "3D explainers look premium and are hard to copy, which helps them stand out and stay clear of YouTube's mass-produced content rule; a rented GPU costs cents a video under your cap."
   - when: {why: [audience, fun]}
     set: {presenter: faceless, look: motion2d, script: explainer}
-    why: "Faceless 2D explainers cost nothing to make and run with no time from you; the first brand's format (a strong first line, the answer early, a loop) is the default."
+    why: "Faceless 2D explainers cost nothing to make and run with no time from you; the first brand's format (a strong first line, the payoff late, a loop) is the default."
   - when: {why: sell}
     set: {presenter: faceless, look: cards, script: story}
     why: "Short customer-style stories with real photos and clips show what you sell without a hard pitch."
@@ -182,7 +182,9 @@ recommend:
 lessons:
   # From the first brand on this engine (about 30 Shorts by December 2026).
   - "Say the surprising claim in the first 1.5 s; the first beat is 6 words or fewer."
-  - "Give the answer within about 12 s (35 words), then add one twist from a real person's story."
+  - "Hold the payoff until 50 to 75% of the way in: an early answer let viewers leave a third of the way through."
+  - "Cut to a new shot every 0.5 to 1 s after the hook, as the best-retaining Shorts do."
+  - "Don't name the term (\"it's called...\"); say what happens and show it. Don't end on a question to the viewer."
   - "A headline of 2 to 6 words at the top of the frame, one key word in colour, lifted views."
   - "End on a line that leads back into the first: the Short loops, and replays count as views."
   - "Make every video clearly different (a new story, a new scene); same-template videos risk YouTube's inauthentic content rule."

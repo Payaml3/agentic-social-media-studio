@@ -190,6 +190,8 @@ def problems(root: Path, data: dict[str, Any] | None = None) -> list[str]:
                     out.append(f"{where}: key result {kid} {k} must be a number")
             if number(kr.get("target")) is None:
                 out.append(f"{where}: key result {kid} has no target")
+            if kr.get("live") not in (None, "") and (not isinstance(kr["live"], str) or ":" not in kr["live"]):
+                out.append(f"{where}: key result {kid} live must look like data/<brand>/insights.json:key.sub")
             if kr.get("stage") not in (None, ""):
                 st = kr.get("stage")
                 if isinstance(st, bool) or not isinstance(st, int) or (stage_nums and st not in stage_nums):
@@ -270,13 +272,39 @@ def due(root: Path, data: dict[str, Any], today: dt.date) -> str:
     return ""
 
 
+def live_value(root: Path, ref: Any) -> tuple[float | None, str]:
+    """A key result's `live` source, "path/to/file.json:key.sub.key", read fresh: (value, the file's as_of).
+    Lets a number the agents measure every day (the founder 2026-12-20: retention on the dashboard) move on the dashboard
+    without a gated edit of goals.json each time. Missing or unreadable means no live value."""
+    if not isinstance(ref, str) or ":" not in ref:
+        return None, ""
+    rel, dotted = ref.split(":", 1)
+    path = (root / rel).resolve()
+    if root.resolve() not in path.parents:
+        return None, ""
+    try:
+        node: Any = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, ""
+    as_of = str(node.get("as_of", "")) if isinstance(node, dict) else ""
+    for part in dotted.split("."):
+        node = node.get(part) if isinstance(node, dict) else None
+    return number(node), as_of
+
+
+def with_live(root: Path, kr: dict[str, Any]) -> dict[str, Any]:
+    """The key result with `current` (and `updated`) from its live source when that source has a number."""
+    val, as_of = live_value(root, kr.get("live"))
+    return {**kr, "current": val, "updated": as_of or kr.get("updated", "")} if val is not None else kr
+
+
 def kr_view(kr: dict[str, Any], owner: str, stages: dict[int, dict[str, Any]]) -> dict[str, Any]:
     hist = [h for h in kr.get("history") or [] if isinstance(h, dict) and number(h.get("value")) is not None]
     st = kr.get("stage") if isinstance(kr.get("stage"), int) and not isinstance(kr.get("stage"), bool) else None
     return {"id": str(kr.get("id", "")), "metric": str(kr.get("metric", "")), "unit": str(kr.get("unit", "")),
             "baseline": number(kr.get("baseline")), "target": number(kr.get("target")),
             "current": number(kr.get("current")), "owner": str(kr.get("owner") or owner or ""),
-            "updated": str(kr.get("updated", "")), "progress": kr_progress(kr),
+            "updated": str(kr.get("updated", "")), "progress": kr_progress(kr), "live": bool(kr.get("live")),
             "stage": {"stage": st, "name": str(stages.get(st, {}).get("name", "")),
                       "status": str(stages.get(st, {}).get("status", ""))} if st else None,
             "history": [{"date": str(h.get("date", "")), "value": number(h.get("value"))} for h in hist][-HISTORY_LIMIT:]}
@@ -293,7 +321,8 @@ def build(root: Path, today: dt.date | None = None) -> dict[str, Any]:
     inits = initiatives(data)
     out_objs = []
     for o in objectives(data):
-        krs = [kr_view(kr, str(o.get("owner") or ""), stages) for kr in o.get("key_results") or [] if isinstance(kr, dict)]
+        krs = [kr_view(with_live(root, kr), str(o.get("owner") or ""), stages)
+               for kr in o.get("key_results") or [] if isinstance(kr, dict)]
         known = [k["progress"] for k in krs if k["progress"] is not None]
         oid = str(o.get("id", ""))
         linked = [x for x in sl["slices"] if isinstance(x, dict) and str(x.get("objective") or "") == oid]

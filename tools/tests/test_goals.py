@@ -251,3 +251,25 @@ def test_the_goals_tab_shows_the_tree_and_the_summary_carries_the_north_star(roo
     assert summ["north_star"] == {"metric": "MRR", "unit": "£", "current": 2500.0, "target": 10000.0, "progress": 0.25}
     html = bd.PAGE.read_text(encoding="utf-8")
     assert "function northStar" in html and 't.initiative === i.id' in html
+
+
+def test_a_live_key_result_reads_its_current_value_fresh(root):
+    # the founder 2026-12-20: the retention goals move on the dashboard with every analytics run, no gated edit needed
+    (root / "data" / "b").mkdir(parents=True)
+    (root / "data" / "b" / "insights.json").write_text(json.dumps(
+        {"as_of": "2026-12-21", "retention_now": {"stayed": 51.0}}), encoding="utf-8")
+    data = {"objectives": [{"id": "O1", "title": "Keep viewers", "owner": "growth", "status": "active", "key_results": [
+        {"id": "O1.1", "metric": "Stayed", "baseline": 42, "target": 60, "current": 42,
+         "live": "data/b/insights.json:retention_now.stayed"},
+        {"id": "O1.2", "metric": "Missing", "baseline": 0, "target": 5, "current": 1,
+         "live": "data/b/insights.json:retention_now.nothing"},
+        {"id": "O1.3", "metric": "Outside", "baseline": 0, "target": 5, "current": 2, "live": "../../etc/passwd:x"}]}]}
+    (root / "founder" / "goals.json").write_text(json.dumps(data), encoding="utf-8")
+    krs = goals.build(root)["objectives"][0]["key_results"]
+    assert (krs[0]["current"], krs[0]["updated"], krs[0]["live"]) == (51.0, "2026-12-21", True)
+    assert krs[0]["progress"] == pytest.approx(0.5)
+    assert krs[1]["current"] == 1 and krs[2]["current"] == 2      # no value or outside the repo: the written one
+    assert not [p for p in goals.problems(root, goals.load(root)) if "live" in p]
+    data["objectives"][0]["key_results"][1]["live"] = "no colon"
+    (root / "founder" / "goals.json").write_text(json.dumps(data), encoding="utf-8")
+    assert any("live must look like" in p for p in goals.problems(root, goals.load(root)))

@@ -319,7 +319,7 @@
     "publisher-analyst": {
       "status": "active",
       "title": "Publisher and analyst",
-      "mission": "Upload what the publishing mode allows, pull analytics daily, move the cadence stage, and draft comment replies.",
+      "mission": "Upload what the publishing mode allows, pull the full YouTube Studio data daily (overview, content, audience: countries, ages, devices, traffic) and use it to keep improving topics, filming rules and posting times automatically, move the cadence stage, and draft comment replies.",
       "owns": [
         "videos/*/publish.json",
         "data/channel.json"

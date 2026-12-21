@@ -95,7 +95,20 @@ PRE_INFO = ("hook", "profile", "notes", "evidence")   # prerender.json keys that
 # 0.7 to 1.5 s. Required from the next film.
 PRE_REQUIRED = {"first_frame_readable": "2026-12-17", "text_legible": "2026-12-19", "strangest_claim_first": "2026-12-19",
                 "you_opener": "2026-12-19", "person_first_frame": "2026-12-19", "shot_pace": "2026-12-19",
-                "headline_open_loop": "2026-12-20", "headline_changes": "2026-12-20", "person_by_3s": "2026-12-20"}
+                "headline_open_loop": "2026-12-20", "headline_changes": "2026-12-20", "person_by_3s": "2026-12-20",
+                "experience_first_line": "2026-12-22", "no_inside_body_before_3s": "2026-12-22",
+                "fits_every_viewer": "2026-12-22", "plain_words": "2026-12-22", "loop_lands": "2026-12-22",
+                "people_mpfb": "2026-12-22", "places_readable": "2026-12-22"}
+# people_mpfb and places_readable (founder 2026-12-20, against a 5.4K-like 3D reel and realistic CG people): our
+# people read as toys and some places left the viewer lost. From the 22nd, so renders on the older brief pass.
+# plain_words and loop_lands (founder 2026-12-20, average % viewed as the goal): the retention graph fell hardest on
+# lines that name a term instead of showing it ("It's called the photic sneeze reflex.") and none of the last 10
+# Shorts went over 100% watched; some endings stopped on a question or an instruction instead of looping.
+# experience_first_line, no_inside_body_before_3s and fits_every_viewer (founder 2026-12-20, retention as the main
+# goal): the Shorts that kept 60-61% stayed to watch (belly button, eye crust, asparagus) opened on something the
+# viewer owns and a line about something they have felt; the misses opened inside the body and said the answer
+# ("Burps are mostly swallowed air." 26%, "1 gene sets your earwax type." 10%) or a line only some fit ("If you
+# snore," 40%). From the 22nd, so renders started on the older brief are not failed.
 # headline_open_loop, headline_changes and person_by_3s (founder 2026-12-18, the eye-crust Short against the 1M-view
 # sample): its headline restated a fact, never changed, and named Ana only at 21 s. From the 20th, so a render that
 # started on the older brief is not failed for keys it was never asked for.

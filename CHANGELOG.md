@@ -7,6 +7,15 @@ or the latest main with a plain `upgrade` (the Monday pull request).
 Raise the version with every change worth announcing: the last number for fixes, the middle one for new features,
 the first one for changes that need a brand repo to do something by hand (say what, here).
 
+## 0.2.1 (2026-12-21)
+
+- 3D films: realistic generic people made with MPFB (MakeHuman for Blender, CC0), installed once on the filming
+  Mac (`renderers/blender/people.py`, `install_mpfb.py`); readable places, and face shots when a script asks.
+- Script rules follow the first brand's newest lessons: the payoff late (the answer beat at 50 to 75% of the words,
+  `answer_at`), fast cuts after the hook, no "it's called..." line, and no question as the last line. Each is a
+  `script_rules:` setting a brand can change; the `tutorial` preset keeps an early answer.
+- Retention is the goal the analytics, goals and competitor watch report first; film-to-inbox frees Actions storage.
+
 ## 0.2.0 (2026-12-21)
 
 - Guided setup: the assistant asks why you make videos, your topic, audience, camera, time and budget, then

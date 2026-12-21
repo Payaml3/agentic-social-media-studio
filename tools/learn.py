@@ -46,7 +46,13 @@ GOOD_SUBS_PER_1K = 2.0
 # Founder 2026-12-17: "we must get stayed to watch above 80". Studio's "Stayed to watch" is about engagedViews / views
 # (the plays that went past the first seconds). Our first Shorts sat at 15 to 58%.
 STAYED_TARGET = 80
-STAYED_NEXT_STEP = 65   # founder 2026-12-17: 80% is the goal, 65% the realistic next step
+STAYED_NEXT_STEP = 70   # the founder 2026-12-20: 60%+ on every Short now, then 70% (the floor of the viral range)
+# the founder 2026-12-20: retention is the channel's main goal, and the whole system (scripts, films, the analyst and the
+# competitor watch) works to move these numbers. Bands from the breakout-Shorts studies (no official YouTube figure):
+# stayed to watch under 60% rarely takes off, 70 to 90% is where breakouts sit; average % viewed 50-60% is decent,
+# 70%+ strong, over 100% means rewatches (the loop ending).
+RETENTION_GOAL = {"stayed_pct": {"now": 60, "next": STAYED_NEXT_STEP, "viral": "70 to 90%"},
+                  "averageViewPercentage": {"now": 60, "next": GOOD_PCT_WATCHED, "viral": "70 to 100%+"}}
 
 # Metrics the analyst can name. Ratios per 1,000 views come from the raw counts.
 METRICS = {
@@ -211,9 +217,14 @@ def monetization(root: Path, brand: str, vids: list[dict[str, Any]]) -> dict[str
                    if v["metrics"].get("averageViewPercentage") is not None])
     s1k = _median([_num(v["metrics"].get("subs_per_1k")) for v in vids if v["metrics"].get("subs_per_1k") is not None])
     levers = []
+    stay = _median([_num(v["metrics"].get("stayed_pct")) for v in vids if v["metrics"].get("stayed_pct") is not None])
+    if stay is not None and stay < RETENTION_GOAL["stayed_pct"]["next"]:
+        levers.append(f"Stayed to watch first: median {stay}% (aim {RETENTION_GOAL['stayed_pct']['now']}%+ now, then"
+                      f" {RETENTION_GOAL['stayed_pct']['next']}%). The first frame and the first line decide it: a"
+                      " person or a body part the viewer owns, a line about something they have felt, not the answer.")
     if pct is not None and pct < GOOD_PCT_WATCHED:
         levers.append(f"Retention first: median {pct}% watched (aim {GOOD_PCT_WATCHED}%+). Sharper first second,"
-                      " answer sooner, shorter beats, a loop ending.")
+                      " the payoff held until 50 to 75% of the words, shorter beats, a loop ending.")
     if s1k is not None and s1k < GOOD_SUBS_PER_1K:
         levers.append(f"Subscribers: {s1k} per 1,000 views (aim {GOOD_SUBS_PER_1K}+). A reason to follow: a"
                       " series name and a spoken 'follow for the next weird question' on the end card.")
@@ -225,6 +236,31 @@ def monetization(root: Path, brand: str, vids: list[dict[str, Any]]) -> dict[str
             "watch_hours_target": YPP["watch_hours"], "views_365d": int(views),
             "shorts_views_target_90d": YPP["shorts_views_90d"], "median_pct_watched": pct, "subs_per_1k": s1k,
             "levers": levers}
+
+
+def retention_goal(vids: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The channel's main goal (the founder 2026-12-20): each retention number's median, its targets, and how many of the
+    last 10 Shorts reach the current target, so every report says whether the system is moving them."""
+    recent = sorted(vids, key=lambda v: str(v.get("published", "")))[-10:]
+    out = []
+    for key, goal in RETENTION_GOAL.items():
+        vals = [_num(v["metrics"][key]) for v in recent if v["metrics"].get(key) is not None]
+        out.append({"metric": key, "label": METRICS[key], "median_last_10": _median(vals), "n": len(vals),
+                    "at_now": sum(x >= goal["now"] for x in vals), **goal})
+    loops = [_num(v["metrics"]["averageViewPercentage"]) for v in recent
+             if v["metrics"].get("averageViewPercentage") is not None]
+    out.append({"metric": "rewatch", "label": "Shorts watched over 100% on average (people loop it)",
+                "n": len(loops), "at_now": sum(x > 100 for x in loops)})
+    return out
+
+
+def retention_now(vids: list[dict[str, Any]]) -> dict[str, Any]:
+    """The retention numbers as flat values, for the key results' `live` source in founder/goals.json (O1.1 to O1.3),
+    so the dashboard's goals move with every analytics run."""
+    g = {x["metric"]: x for x in retention_goal(vids)}
+    return {"stayed_pct_median_last_10": g["stayed_pct"]["median_last_10"],
+            "avg_viewed_median_last_10": g["averageViewPercentage"]["median_last_10"],
+            "shorts_at_60_stayed_last_10": g["stayed_pct"]["at_now"]}
 
 
 def stayed(vids: list[dict[str, Any]], target: float = STAYED_TARGET) -> dict[str, Any]:
@@ -362,7 +398,7 @@ def report(root: Path, brand: str, today: date | None = None, write: bool = True
     froms = [str(e.get("from", "")) for e in ex["experiments"]]
     results = [compare(e, vids, froms) for e in ex["experiments"] if e.get("status") == "running"]
     out = {"as_of": str(today), "videos": len(vids), "experiments": results, "leaders": leaders(vids), "slots": by_slot(vids),
-           "stayed": stayed(vids), "dropoffs": dropoffs(root, brand, vids),
+           "retention_goal": retention_goal(vids), "retention_now": retention_now(vids), "stayed": stayed(vids), "dropoffs": dropoffs(root, brand, vids),
            "monetization": monetization(root, brand, vids), "social": social(root, brand),
            "can_start": can_start(ex, today)[1], "audience": audience(root, brand),
            "reviewed": ex.get("reviewed", "")}
@@ -384,7 +420,16 @@ def markdown(out: dict[str, Any], ex: dict[str, Any]) -> str:
              f" {m.get('watch_hours_365d')} of {m.get('watch_hours_target')}; views (365 d) {m.get('views_365d')}"
              f" (Shorts path: {m.get('shorts_views_target_90d'):,} in 90 days)",
              f"- Median % watched {m.get('median_pct_watched')}; subscribers per 1,000 views {m.get('subs_per_1k')}",
-             "", "## Next changes, in order", ""] + [f"- {x}" for x in m.get("levers", [])] + ["",
+             "", "## Retention goal (the channel's main goal, the founder 2026-12-20)", ""]
+    for g in out.get("retention_goal", []):
+        if g["metric"] == "rewatch":
+            lines.append(f"- {g['label']}: {g['at_now']} of the last {g['n']}")
+        else:
+            lines.append(f"- {g['label']}: median {g['median_last_10']}% over the last {g['n']} Shorts; target"
+                         f" {g['now']}%+ now ({g['at_now']} of {g['n']} there), then {g['next']}%; breakouts sit at"
+                         f" {g['viral']}")
+    lines += ["- Every experiment and competitor lesson says which of these it moves, and the analyst reports whether"
+              " it did.", "", "## Next changes, in order", ""] + [f"- {x}" for x in m.get("levers", [])] + ["",
              f"{out['videos']} published Shorts with settled numbers (tools/learn.py; experiments in"
              " experiments.json).", "", "## Running experiments", ""]
     changes = {e.get("id"): e.get("change", "") for e in ex["experiments"]}
@@ -485,6 +530,11 @@ def ensure(hub: Any, root: Path, pol: dict[str, Any], open_tickets: list[dict[st
     body = "\n".join([
         f"**Role:** `role:{ROLE}`", "**Opened by:** the autopilot (`tools/learn.py`)", "**Parent:** none",
         "**Blocked by:** nothing", "", "## Goal",
+        "> **The goal behind every change (the founder 2026-12-20):** raise the numbers in insights.md's Retention goal:"
+        " stayed to watch (60%+ now, then 70 to 90%), average % viewed (70%+) and rewatches (over 100%). A new"
+        " experiment measures stayed_pct or averageViewPercentage unless those already meet their targets, and"
+        " says which one it moves and why the numbers point there. End your PR with one line per retention number:"
+        " where it is, where it was a week ago, and what you changed to move it.", "",
         f"> Read `data/{brand}/insights.md` (run `python tools/learn.py report` first). For each experiment with a"
         f" verdict, set its status in `data/{brand}/experiments.json`: `kept` if it worked or had no clear effect"
         " and costs nothing, `undone` if it hurt (open a ticket for role:scriptwriter to undo it in"

@@ -102,9 +102,15 @@ def test_stayed_to_watch_against_target(tmp_path):
     (tmp_path / "data" / "b" / "channel.json").write_text(json.dumps({"per_video": rows}))
     out = learn.report(tmp_path, "b", date(2026, 12, 25))
     st = out["stayed"]
-    assert st["target"] == 80 and st["at_target"] == 1 and st["next_step"] == 65 and st["at_next_step"] == 1 and st["median"] == 50.0
+    assert st["target"] == 80 and st["at_target"] == 1 and st["next_step"] == 70 and st["at_next_step"] == 1 and st["median"] == 50.0
     assert [r["title"] for r in st["shorts"]] == ["ears", "belly"]
-    assert "15.0% stayed" in (tmp_path / "data" / "b" / "insights.md").read_text()
+    md = (tmp_path / "data" / "b" / "insights.md").read_text()
+    assert "15.0% stayed" in md
+    # the founder 2026-12-20: retention is the main goal, reported first with its targets
+    goal = {g["metric"]: g for g in out["retention_goal"]}
+    assert goal["stayed_pct"]["median_last_10"] == 50.0 and goal["stayed_pct"]["at_now"] == 1
+    assert "## Retention goal" in md and md.index("## Retention goal") < md.index("## Next changes")
+    assert out["monetization"]["levers"][0].startswith("Stayed to watch first")
     assert learn.derive({"views": 0, "engagedViews": 0})["stayed_pct"] is None
 
 

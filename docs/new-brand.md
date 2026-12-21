@@ -44,7 +44,7 @@ Or `clone` (your voice, from a 30 to 60 second recording; made on a Mac), `recor
 `python -m channelkit.guide get-voice <voice>`.
 
 **Script shape** (`--script`): `explainer` (the first brand's proven format: about 35 s, the claim in the first
-1.5 s, the answer within 35 words, a loop back to the start, a headline, one person's story), `story`, `tutorial`,
+1.5 s, the payoff at 50 to 75% of the way in, fast cuts, a loop back to the start, a headline, one person's story), `story`, `tutorial`,
 or `free` (no rules). It becomes `script_rules:` in `config.yaml`, where you can change any number later.
 
 ## 2. Create the brand

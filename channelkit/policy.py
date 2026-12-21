@@ -250,7 +250,12 @@ def _voice_check(v: Video) -> dict[str, Any]:
 # Scripts made from this date on: about 35 s, the answer early, and a last line that loops into the hook.
 SHAPE_FROM = "2026-12-16"
 SHAPE_WORDS = (80, 105)      # about 30-38 s of narration at 165 words a minute (no end card since 2026-12-16)
-ANSWER_BY_WORDS = 35         # the answer starts within about 12 s
+ANSWER_BY_WORDS = 35         # the answer starts within about 12 s (scripts before LATE_ANSWER_FROM)
+# Founder 2026-12-20 (average % viewed 70%+ as the goal): the answer within 12 s let curiosity end a third of the way
+# in, and the retention graph fell to 35-67% by the middle; the winners hold the payoff until late. Scripts not yet
+# published from this date: the answer beat starts between 50% and 75% of the words.
+LATE_ANSWER_FROM = "2026-12-18"
+LATE_ANSWER = (0.50, 0.75)
 HOOK_FROM = "2026-12-17"     # scripts from this day: the first beat is short enough for the hook gate
 HOOK_BEAT_WORDS = 6          # the pre-render gate wants the concrete claim spoken by 1.5 s: about 5-6 words
 # Founder 2026-12-17, from the 1M-view sample reel: a fixed headline at the top of the frame from frame 0 with one
@@ -275,6 +280,11 @@ CONTRADICTION = re.compile(r"\b(not|no|never|nothing|nobody|none|isn't|aren't|wa
 SHOCK = re.compile(r"\d|\b(stinks?|reeks?|rot\w*|poop|pee|vomit|puke|blood\w*|mites?|worms?|maggots?|bacteria|germs?"
                    r"|mold|mould|pus|snot|toxic|poison\w*|acid|explod\w*|burst\w*|dies|die|dead|deadly|kills?|melts?"
                    r"|paraly\w*|choke\w*|bleed\w*|million|billion|thousands?)\b", re.I)
+# Founder 2026-12-20 (average % viewed as the goal): the hardest falls came on a line that names a term ("It's called
+# the photic sneeze reflex.") and on last lines that ask the viewer something ("What's the worst thing you've ever
+# broken?"). Scripts made from the 21st: no "it's called" line, and the last line loops instead of asking.
+ENDING_FROM = "2026-12-21"
+TERM_LINE = re.compile(r"\b(it's|it is|that's|this is) called\b|\b(is|are) known as\b|\bscientists call\b", re.I)
 _TITLE_STOP = set("a an the is are was of in on at to for and or why what how does do did can you your it its that this".split())
 
 
@@ -305,6 +315,14 @@ def headline_problems(text: object) -> list[str]:
     if len(re.findall(r"\*[^*]+\*", text)) != 1:
         problems.append("headline needs exactly one *key* word (shown in colour)")
     return problems
+
+
+def _uploaded(v: Video) -> bool:
+    """Already uploaded (publish.json has a YouTube id): a rule added later doesn't fail it."""
+    try:
+        return bool((v.read("publish.json", {}) or {}).get("youtube_id"))
+    except (OSError, ValueError):
+        return False
 
 
 def check_script_shape(v: Video) -> dict[str, Any]:

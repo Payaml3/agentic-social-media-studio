@@ -228,3 +228,10 @@ def test_hook_items_required_by_date(monkeypatch):
         "headline_open_loop (missing)", "headline_changes (missing)", "person_by_3s (missing)"]
     ok.update(headline_open_loop=True, headline_changes=True, person_by_3s=True)
     assert film._pre_items_not_true(ok, today="2026-12-20") == []
+    # the founder 2026-12-20: retention is the main goal; the three opening checks are required from the 22nd
+    assert film._pre_items_not_true(ok, today="2026-12-22") == [
+        "experience_first_line (missing)", "no_inside_body_before_3s (missing)", "fits_every_viewer (missing)",
+        "plain_words (missing)", "loop_lands (missing)", "people_mpfb (missing)", "places_readable (missing)"]
+    ok.update(experience_first_line=True, no_inside_body_before_3s=True, fits_every_viewer=True,
+              plain_words=True, loop_lands=True, people_mpfb=True, places_readable=True)
+    assert film._pre_items_not_true(ok, today="2026-12-22") == []

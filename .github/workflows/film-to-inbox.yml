@@ -114,6 +114,18 @@ jobs:
           git commit -m "Film from the Mac: $id (3D, cloned voice, QA passed) to the publish inbox"
           git push origin HEAD:main
           echo "next=yes" >> "$GITHUB_OUTPUT"
+      # The film is in git now, so its ~190 MB artifact is no longer needed. Delete it at once: three films kept for
+      # their one-day retention fill GitHub's 0.5 GB Actions storage, and the next film's upload then fails
+      # (2026-12-21: the ears-pop film passed QA after 5 hours and was lost to "Artifact storage quota has been hit").
+      - name: Free the film's Actions storage
+        if: steps.commit.outputs.next == 'yes' || steps.commit.outputs.next == 'long'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          for a in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --jq '.artifacts[] | select(.name=="film") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$a" && echo "deleted film artifact $a" || echo "::warning::could not delete artifact $a; it expires in a day"
+          done
       # The Mac is free now: film the next fact-checked Short at once instead of waiting for the 2-hourly check.
       # Only after a film was committed, so a Short that failed QA is never picked again straight away.
       - name: Start the Mac's next film

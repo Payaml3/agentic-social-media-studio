@@ -32,6 +32,10 @@ def body(brand: str, today: date) -> str:
         f" competitors`), open the top outliers, add evidence to `data/{brand}/format-lessons.json`, run the guard"
         " (`python -m channelkit competitors --lessons`), apply at most ONE `ready` lesson by pull request with its"
         " experiment, and write the day's summary.", "",
+        "> **What to look for (the founder 2026-12-20):** the channel's main goal is retention: stayed to watch (60%+ now,"
+        " then 70 to 90%) and average % viewed (70%+, over 100% with rewatches). Look for what in the winners' first"
+        " seconds stops the swipe, and what in their middle and ending keeps people to the end and looping. Every"
+        " lesson names the number it should move (`moves`), and the summary says where ours stand on both.", "",
         "## Done when",
         f"> `data/{brand}/competitors/{today.isoformat()}.json` is on the default branch with your own `summary`, the"
         " ledger has today's evidence, and any applied lesson has its pull request and experiment.", "",

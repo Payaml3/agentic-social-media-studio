@@ -33,8 +33,16 @@ def test_a_brand_can_loosen_or_switch_off_the_check(tmp_path, monkeypatch):
     r = policy.check_script_shape(v)
     assert r["ok"] and "off for this brand" in r["detail"]
     loose = {k: False for k in ("loop", "you_opener", "contradiction_or_shock", "no_stock_line", "headline",
-                                "person_story")}
+                                "person_story", "no_term_line", "no_question_ending")}
     monkeypatch.setattr(config, "load", lambda *a, **k: {"script_rules": {**loose, "words": [10, 20],
-                                                                          "hook_beat_words": None}})
+                                                                          "hook_beat_words": None, "answer_at": None}})
     assert policy.check_script_shape(v)["ok"], policy.check_script_shape(v)["detail"]
     assert policy.HEADLINE_WORDS == tuple(shape.DEFAULTS["headline_words"])
+
+
+def test_late_answer_is_the_default_and_an_early_answer_brand_can_opt_out(tmp_path, monkeypatch):
+    beats = [{"text": "word " * 10}] * 10
+    v = _V(tmp_path, {"beats": beats, "answer_beat": 1, "loop": True})
+    assert "the answer starts at 10% of the words" in policy.check_script_shape(v)["detail"]
+    monkeypatch.setattr(config, "load", lambda *a, **k: {"script_rules": {"answer_at": None, "answer_by_words": 25}})
+    assert "answer starts" not in policy.check_script_shape(v)["detail"]

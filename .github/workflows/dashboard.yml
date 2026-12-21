@@ -58,6 +58,9 @@ jobs:
           python -m channelkit dashboard --out .dashboard
       - name: keep the summary a portfolio reads (no business documents in it)
         uses: actions/upload-artifact@v4
+        # A full Actions storage quota (the film handoffs fill it) must not stop the dashboard deploy:
+        # this artifact is only for a portfolio, so a failed upload is a warning, not a stuck dashboard.
+        continue-on-error: true
         with:
           name: dashboard-data
           path: .dashboard-data/summary.json

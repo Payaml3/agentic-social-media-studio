@@ -61,7 +61,9 @@ AREA_WORDS = {
 }
 FOUNDER_AREAS = {"cadence"}   # the posting rate lives in brands/*/config.yaml caps: the founder's call
 MAX_RUNNING = 3               # experiments measured at once; more and no verdict can be trusted
-METRIC = {"titles": "views", "topics": "views", "cadence": "views"}   # every other area: % of the Short watched
+# Founder 2026-12-20: retention is the main goal. A hook or visuals lesson is judged on stayed to watch (the first
+# seconds); every other area but titles, topics and cadence on the average % of the Short watched.
+METRIC = {"titles": "views", "topics": "views", "cadence": "views", "hook": "stayed_pct", "visuals": "stayed_pct"}
 
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿]")
 QWORD = re.compile(r"^(why|how|what|when|where|which|who|does|do|is|are|can)\b", re.I)

@@ -106,15 +106,17 @@ when every item is true and `hook.score` is 9 or more. QA fails a film without t
 
 ```json
 {"hook": {"score": 9, "items": {"payoff_image_first_frame": true, "concrete_claim_by_1_5s": true,
-          "text_on_first_frame": true, "no_title_card": true, "one_shot_hook": true,
+          "text_on_first_frame": true, "no_title_card": true, "fast_cut_hook": true,
           "open_loop_by_3s": true, "no_filler_first_word": true, "you_or_stakes": true}},
  "headline_on_first_frame": true, "first_frame_readable": true, "strangest_claim_first": true, "sig_after_6s": true,
  "you_opener": true, "person_first_frame": true, "shot_pace": true,
  "headline_open_loop": true, "headline_changes": true, "person_by_3s": true,
+ "experience_first_line": true, "no_inside_body_before_3s": true, "fits_every_viewer": true,
+ "plain_words": true, "loop_lands": true,
  "voice_locked": true, "words_aligned": true, "captions_checked": true,
  "sig_in_shots": true, "sig_talks": true,
  "camera_pace": true, "music_ready": true, "stills_checklist": true, "preview_checked": true,
- "sharp_stills": true, "text_legible": true, "profile": "sharp"}
+ "sharp_stills": true, "text_legible": true, "people_mpfb": true, "places_readable": true, "profile": "sharp"}
 ```
 
 - **Hook (10 points, need 9):** the most surprising image of the film is on screen in the first frame (2: the
@@ -122,7 +124,7 @@ when every item is true and `hook.score` is 9 or more. QA fails a film without t
   stink cloud and the wrinkled nose; never a calm establishing shot),
   the concrete claim of the hook is spoken by 1.5 s (2; the claim is the hook's subject and its verb, e.g.
   "Asparagus makes pee stink": count the time of the verb, not of a later detail), the hook's caption on the
-  first frame (1), no title card or logo before the moment (1), the hook is one continuous camera move with no cut, moving on frame 1 (1; see One-shot hook), a question left open by 3 s (1), the first
+  first frame (1), no title card or logo before the moment (1), the hook cuts 4 to 6 times in its first 3 s, moving on frame 1 (1; see Fast-cut hook), a question left open by 3 s (1), the first
   word is the subject, no filler (1), it speaks to "you" or names what is at stake (1). Score it on the
   preview's first 3 seconds, not on the script.
 - **headline_on_first_frame:** the headline with its coloured key word is readable on frame 0 of the preview.
@@ -147,13 +149,28 @@ when every item is true and `hook.score` is 9 or more. QA fails a film without t
   thing the first line says (falling, touching, swallowing), big and lit. Use the library's realistic generic
   people and the anatomy model's hands and faces; a paid AI shot still needs the founder's spend approval. A
   close-up of the body part alone passes only when there is no action to show (the belly-button Short, 60.6%).
-  **shot_pace (founder 2026-12-18):** after the one-shot hook, a new shot every 0.7 to 1.5 s (24 to 34 shots in
-  a 35 s film; see Camera pace). Fast cuts alone do not hold viewers (the ear-wax Short cut every 1.25 s and kept
+  **shot_pace (founder 2026-12-18, faster 2026-12-20):** after the fast-cut hook, a new shot every 0.5 to 1.0 s
+  (35 to 60 shots in a 35 s film; see Camera pace), as the winners cut (0.5 to 0.9 s, browser-watch 18-20 Dec). Fast cuts alone do not hold viewers (the ear-wax Short cut every 1.25 s and kept
   11.9%), so this never replaces the hook rules.
 - **headline_open_loop, headline_changes and person_by_3s (founder 2026-12-18):** the first headline asks or
   withholds something the first 3 s do not answer (see "Headline as a question"); the headline changes 3 to 4
   times, on the story's turns; the story's person is on screen and named (or given a role: "a nurse", "this
   diver") by 3 s, not first named at 21 s as in the eye-crust Short. QA requires all three from 20 December.
+- **experience_first_line, no_inside_body_before_3s and fits_every_viewer (the founder 2026-12-20, retention is the
+  channel's main goal: 60%+ stayed to watch now, then 70%):** the first line names something the viewer has seen
+  or felt ("Your belly button collects lint.", "Your eyes make crust overnight."), never the answer or the
+  mechanism ("Burps are mostly swallowed air." kept 26%, "1 gene sets your earwax type." 10%); the answer waits
+  for the answer beat. No shot inside the body (see-through organs, cells, DNA, blobs in a canal) before 3 s: the
+  first 3 s show the outside, a person or the body part as the viewer sees it. The first line fits nearly every
+  viewer: "If you snore," (40%) loses everyone who doesn't, so open on what all of them do and bring in the
+  person who snores as the story. QA requires all three from 22 December.
+- **plain_words and loop_lands (the founder 2026-12-20, average % viewed 70%+ and rewatches over 100%):** no line
+  names a technical term to explain it ("It's called the photic sneeze reflex." lost 8 points; "slides down to
+  your gut bacteria" 5): say what happens and show it, and keep the term, if any, to an on-screen label. The last
+  line runs straight into the first line, so the cut back to frame 0 sounds like one sentence (read the last line
+  then the first aloud); it never ends on a question to the viewer or an instruction ("What's the worst thing
+  you've ever broken?", "Skip your next snack...": both the hardest falls of their Shorts, at 94%). QA requires
+  both from 22 December.
 - **voice_locked:** `python -m channelkit voice-check $VIDEO` prints PASS. **words_aligned:** `words` says
   `"aligned": true`. **captions_checked:** the `hf.mjs` snapshots read right at every caption.
 - **sig_*:** as in "the mascot, the narrator". **camera_pace:** every beat meets "Camera pace" and no
@@ -219,6 +236,39 @@ Before the long render, put the 7-line still checklist next to these five, and a
 `"anatomy_model"` (body topic: the anatomy model is used and `credits.txt` is written; other topics: true) and
 `"glide_paths"` (every scene's camera is one glide path). QA fails a film with any of them false.
 
+## People and places a viewer reads at once (founder 2026-12-20)
+
+The founder compared our films with a 3D explainer reel at 5.4K likes (simple models, one idea per shot) and with
+realistic CG people: our people looked like toys (hair a solid lump, dead eyes, plastic skin), and some of our
+places left the viewer unsure where they were. Keep the dark look above; make what matters easy to find.
+
+- **People are MPFB people.** Build every person with `renderers/blender/people.py` (MPFB, MakeHuman for
+  Blender, installed on the Mac by the workflow, CC0): real proportions, subsurface skin, real eyes, lashes,
+  hair and clothes. Pick age, sex, skin and build from the story's person ("a nurse in her 50s"), dress them
+  for the moment, and pose the rig on the key word (`people.pose_bone`). If `people.available()` is false,
+  use the library people as before and say so in DECISIONS.md.
+- **Hide what CG people do worst.** Show the person mid-action, at a three-quarter angle, from behind, in
+  silhouette against a light, or through their hands. No face close-up held longer than 1 s, no slow push into
+  eyes or hair, and hair is backlit (a rim light), where its edge reads as hair. When the script asks for a
+  face, mouth or eye shot (a yawn, tears, open eyes), keep it: hold it 1 s at most, frame the part rather than
+  the whole face (a macro of the eye or the mouth reads better than a full face), and a push "through the eyes"
+  is a fast sweep with motion blur, not a slow dolly.
+- **Real people from the scripts stay generic.** A named person (Randy Gardner, Colin Cherry) is an MPFB
+  person of the right age, sex and era (clothes, hair, the room), never a likeness of the real face: the honest
+  pictures rule above.
+- **Say where we are, after the hook.** The first frame stays the moment itself (Hook rule). After that, each
+  new place opens on one framing wide enough to show it (the bedroom, the street, the body with the organ in
+  it) for 0.5 to 1 s before the macro framings. Never two macro framings in a row in a place not yet shown.
+- **The subject is the brightest thing in the frame.** Most light, most colour and a rim light that separates
+  it from the background; the background stays darker and duller. A viewer finds it in under half a second at
+  phone size (check it on the 360x640 stills with the text check).
+- **Show the scale.** Anything small or huge sits next to a thing everyone knows: a fingertip, a phone, a coin,
+  a person, a bus.
+- **One idea per framing.** One subject and at most two labels; props that do not help the idea go.
+
+Add `"people_mpfb"` (every person is an MPFB person, or DECISIONS.md says why not) and `"places_readable"`
+(the wide framing per place, subject brightest, a scale cue where size matters) to `qc/prerender.json`.
+
 ## Information on screen, every 1.5 to 2 seconds (the founder's second sample, 2026-12-16)
 
 The founder's second sample, a 2D true-story reel at 1.3 million views from an account with six posts, changes
@@ -260,8 +310,11 @@ The mascot's `talk` keys, the captions, the sound, and then the renders. Say in 
 The farts Short kept only 42% of viewers past the swipe and the average view was 0:19 of 0:40. Every script from
 16 December on follows these, and QA (`check_script_shape`) fails one that doesn't:
 - **About 35 s:** 80 to 105 spoken words (30 to 40 s; no end card).
-- **The answer early:** `answer_beat` in script.json is the index of the beat where the answer starts, within
-  the first 35 words (about 12 s). No build-up before it.
+- **The answer late (the founder 2026-12-20, replaces "the answer early"):** `answer_beat` in script.json is the index
+  of the beat where the payoff (the one-line answer to the title) starts, between 50% and 75% of the words. Before
+  it, the story builds the mystery: what happens to the person, what makes it stranger, and clues that each open a
+  new question, never the answer itself. The answer within 12 s let curiosity end a third of the way in, and the
+  retention graph fell to 35-67% by the middle. Unpublished scripts from 18 December follow this.
 - **Loop:** `loop: true`, and the last line or picture leads straight back into the first line, so a replay
   feels like the same thought (e.g. last line "...and that's why" over the opening shot's object).
 - **Hook:** the first frame is the moment itself, the film's most interesting moving picture, with only the
@@ -304,14 +357,14 @@ The farts Short kept only 42% of viewers past the swipe and the average view was
 Our films move faster than the skill's calm default, inside its rules (no stop, no lurch, smooth path):
 - While something is explained, use the top of the skill's range: a push changes the distance by 25 to 40
   percent and an arc turns 25 to 40 degrees per beat, never less than 20.
-- **One-shot hook (founder 2026-12-16):** the first 3 to 4 seconds are one continuous Blender camera move in
-  one scene, with no cut: e.g. a push through the hole in a plane window, down a throat, or into the object,
-  arriving at the subject as the claim word is spoken (aim for 1.0 s; the gate fails it after 1.5 s). Something new enters or changes every 1 to 2
-  seconds inside the move. Use the library's real models and textures; the first frame is already the moment,
-  never a title. This move counts as the film's first shot; the cuts start after it.
-- 24 to 34 shots per film (founder 2026-12-18, faster again; was 18 to 22): a new Blender shot every 0.7 to 1.5 seconds after the hook, each
-  its own camera set-up or place; between places the camera sweeps fast. Plan for the extra render time inside
-  the 7 hours (Render time); reuse a scene from a new angle rather than building a new one.
+- **Fast-cut hook (the founder 2026-12-20, replaces the one-shot hook of 2026-12-16):** the first 3 seconds are 4 to 6
+  shots of 0.5 to 0.9 s each, like the winners' openings: frame 0 is the person in the moment, then close-ups and
+  reactions that each add one new thing, with the claim word spoken by 1.5 s. Use the library's real models and
+  textures; the first frame is already the moment, never a title. After the hook, the normal shot pace below.
+- 35 to 60 shots per film (the founder 2026-12-20, faster again; was 24 to 34): a new Blender shot every 0.5 to 1.0 seconds after the hook, each
+  its own camera set-up or angle; between places the camera sweeps fast. Plan for the extra render time inside
+  the 7 hours (Render time): most new shots are a new angle or lens on a scene already built, a close-up, or a
+  reaction, not a new scene. If the render would pass 7 hours, keep 1.0 s and say so in DECISIONS.md.
 - Keep `shutter` at 0.9 to 1.0 for the faster moves, and still fix every `E3D_WARN`.
 
 ## The mascot, the narrator (founder 2026-12-13, changed 2026-12-16)

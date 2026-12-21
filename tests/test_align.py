@@ -170,6 +170,26 @@ def test_a_new_scripts_first_beat_is_short_enough_for_the_hook_gate():
     assert policy.check_script_shape(v)["ok"], policy.check_script_shape(v)["detail"]
 
 
+def test_a_new_script_names_no_term_and_does_not_end_on_a_question(monkeypatch):
+    # founder 2026-12-20: average % viewed is the goal; the hardest falls were term lines and question endings
+    from types import SimpleNamespace
+    from channelkit import policy
+    import json, tempfile, pathlib
+    monkeypatch.setattr(policy, "HEADLINE_FROM", "2099-01-01")   # this test is about the ending only
+    d = pathlib.Path(tempfile.mkdtemp())
+    beats = [{"text": "Your microwave door isn't solid."}] + [{"text": "word " * 10}] * 7 + [
+        {"text": "It's called a Faraday cage."}, {"text": "Have you ever looked closely?"}]
+    (d / "script.json").write_text(json.dumps({"beats": beats, "answer_beat": 6, "loop": True}))
+    v = SimpleNamespace(kind="short", created="2026-12-21T01:00:00", dir=d,
+                        read=lambda n, default=None: json.loads((d / n).read_text()))
+    r = policy.check_script_shape(v)
+    assert "beat 8 names a term" in r["detail"] and "last line asks the viewer a question" in r["detail"]
+    beats[-2:] = [{"text": "The holes are smaller than the waves."}, {"text": "So your microwave door"}]
+    (d / "script.json").write_text(json.dumps({"beats": beats, "answer_beat": 6, "loop": True}))
+    assert policy.check_script_shape(v)["ok"], policy.check_script_shape(v)["detail"]
+    v.created = "2026-12-20T01:00:00"   # scripts written before the rule are not failed
+
+
 def test_cover_frame_puts_the_cover_on_frame_0_of_the_tiktok_and_instagram_cuts_only(tmp_path):
     import shutil
     import subprocess
@@ -207,7 +227,7 @@ def test_scripts_from_18_december_need_a_headline_and_a_person():
     import json, tempfile, pathlib
     d = pathlib.Path(tempfile.mkdtemp())
     beats = [{"text": "Your microwave door isn't solid."}] + [{"text": "word " * 10}] * 8
-    body = {"beats": beats, "answer_beat": 1, "loop": True}
+    body = {"beats": beats, "answer_beat": 5, "loop": True}
     (d / "script.json").write_text(json.dumps(body))
     v = SimpleNamespace(kind="short", created="2026-12-18T01:00:00", dir=d,
                         read=lambda n, default=None: json.loads((d / n).read_text()))
@@ -226,7 +246,7 @@ def test_scripts_from_18_december_need_a_headline_and_a_person():
     (d / "script.json").write_text(json.dumps(body))
     assert policy.check_script_shape(v)["ok"], policy.check_script_shape(v)["detail"]
     v.created = "2026-12-17T09:00:00"   # scripts already in the queue (the asparagus film) keep the old rules
-    body.pop("headline"); body.pop("person"); beats[3] = {"text": "word " * 10}
+    body.pop("headline"); body.pop("person"); beats[3] = {"text": "word " * 10}; body["answer_beat"] = 1
     (d / "script.json").write_text(json.dumps(body))
     assert policy.check_script_shape(v)["ok"]
 
@@ -236,7 +256,7 @@ def test_scripts_from_18_december_open_with_you_and_not_the_title(tmp_path):
     from channelkit import policy
     import json
     (tmp_path / "video.json").write_text(json.dumps({"title": "Why Your Ears Pop on a Plane"}))
-    body = {"beats": [{"text": "Planes make your ears pop."}] + [{"text": "word " * 10}] * 8, "answer_beat": 1,
+    body = {"beats": [{"text": "Planes make your ears pop."}] + [{"text": "word " * 10}] * 8, "answer_beat": 5,
             "loop": True, "headline": "WHY EARS *POP*", "person": "a pilot on descent"}
     (tmp_path / "script.json").write_text(json.dumps(body))
     v = SimpleNamespace(kind="short", created="2026-12-18T09:00:00", dir=tmp_path,
@@ -285,6 +305,28 @@ def test_a_queued_shorts_first_line_is_a_contradiction_or_a_shock():
                       ("Your hiccups can last 68 years.", True), ("Your pillow is full of mites.", True),
                       ("Your ears go muffled on planes.", False)]:
         beats = [{"text": first}] + [{"text": "word " * 10}] * 8
-        (d / "script.json").write_text(json.dumps({"beats": beats, "answer_beat": 1, "loop": True}))
+        (d / "script.json").write_text(json.dumps({"beats": beats, "answer_beat": 5, "loop": True}))
         r = policy.check_script_shape(v)
         assert ("neither a contradiction nor a shock" not in r["detail"]) == ok, (first, r["detail"])
+
+
+def test_unpublished_scripts_from_18_december_hold_the_answer_late():
+    # the founder 2026-12-20: the payoff between 50% and 75% of the words; an uploaded Short is not failed
+    from types import SimpleNamespace
+    from channelkit import policy
+    import json, tempfile, pathlib
+    d = pathlib.Path(tempfile.mkdtemp())
+    beats = [{"text": "Your microwave door isn't solid."}] + [{"text": "word " * 10}] * 8
+    body = {"beats": beats, "answer_beat": 1, "loop": True, "headline": "IT'S *NOT* SOLID",
+            "person": "Ana, who stares into her microwave"}
+    (d / "script.json").write_text(json.dumps(body))
+    v = SimpleNamespace(kind="short", created="2026-12-19T01:00:00", dir=d,
+                        read=lambda n, default=None: json.loads((d / n).read_text()))
+    assert "the answer starts at 6% of the words" in policy.check_script_shape(v)["detail"]
+    body["answer_beat"] = 5
+    (d / "script.json").write_text(json.dumps(body))
+    assert policy.check_script_shape(v)["ok"], policy.check_script_shape(v)["detail"]
+    body["answer_beat"] = 1
+    (d / "script.json").write_text(json.dumps(body))
+    (d / "publish.json").write_text(json.dumps({"youtube_id": "abc"}))
+    assert policy.check_script_shape(v)["ok"], policy.check_script_shape(v)["detail"]
